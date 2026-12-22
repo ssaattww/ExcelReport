@@ -1,9 +1,10 @@
 # Phases Status
 
-Last Updated: 2026-04-16
+Last Updated: 2026-12-23
 
 ## Overall Progress
 
+- 2026-12-23: #36 は矩形の仕様・実装・ローカル検証を完了。疎な範囲の互換性と移行方法を記録し、通常レビュー指摘の XSD 同期も確認。独立レビュー前。 [実装報告](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応を完了。`__sheet_meta/__workbook_meta` shape 抽出、Workbook階層XMLパース/検証、`sheet@from/var` 出力、converter/E2E検証を実装し、sub-agent review（`gpt-5.3-codex` / high）round2で `No findings` を確認（`reports/issue61-review-round1.md`, `reports/issue61-review-round2.md`）
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応の実装準備として、必要作業を 3 フェーズ（抽出/検証、契約/出力、統合検証）へ再分解し `tasks-status` と同期
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応の設計をユーザー指摘に追従し、`__sheet_meta` で参照する shape 名を `__workbook_meta` に固定。Workbook階層XMLを1 shapeへ集約する運用に修正
