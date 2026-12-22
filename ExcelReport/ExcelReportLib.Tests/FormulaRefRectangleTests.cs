@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Xml.Linq;
+using System.Xml.Schema;
 using Xunit;
 
 namespace ExcelReportLib.Tests;
@@ -10,6 +11,28 @@ public sealed class FormulaRefRectangleTests
     private const string Cells = "<cell r='1' c='1' value='1'/><cell r='1' c='2' value='2'/><cell r='2' c='1' value='3'/><cell r='2' c='2' value='4'/>";
     private const string Sum = "<cell r='4' c='1' value='=SUM(#{M:MEnd})'/>";
     private const string Nested = "<repeat direction='down' from='@(root.Rows)' var='row'><repeat direction='right' from='@(row.Values)' var='v'><cell value='@(v)'/></repeat></repeat>";
+
+    /// <summary>利用者へ配布するスキーマとテスト用スキーマが、同じグループ参照属性を受け付けます。</summary>
+    /// <param name="layout">グループ参照を宣言したレイアウト。</param>
+    [Theory]
+    [InlineData("<grid formulaRef='M'><cell value='1'/></grid>")]
+    [InlineData("<repeat direction='down' formulaRef='M' from='@(root.Rows)'><cell value='1'/></repeat>")]
+    [InlineData("<grid formulaRef='M' formulaRefScope='local'><repeat direction='down' formulaRef='N' formulaRefScope='local' from='@(root.Rows)'><cell value='1'/></repeat></grid>")]
+    public void BothSchemasAcceptGroupReferences(string layout)
+    {
+        const string ns = "urn:excelreport:v2";
+        var workbook = XDocument.Parse($"<workbook xmlns='{ns}'><sheet name='S'>{layout}</sheet></workbook>");
+        using var embedded = typeof(ReportGenerator).Assembly.GetManifestResourceStream("ExcelReportLib.DSL.DslDefinition_v2.xsd");
+        Assert.NotNull(embedded);
+        using var fixture = File.OpenRead(DslTestFixtures.GetPath("DslDefinition_v2.xsd"));
+        foreach (var stream in new[] { embedded, fixture })
+        {
+            var schema = new XmlSchemaSet();
+            using var reader = System.Xml.XmlReader.Create(stream);
+            schema.Add(ns, reader);
+            workbook.Validate(schema, null);
+        }
+    }
 
     /// <summary>セル・グリッド・直接ネストした反復のいずれからでも、同じ 2×2 のセル範囲を出力します。</summary>
     /// <param name="target">系列名の付与先。</param>
