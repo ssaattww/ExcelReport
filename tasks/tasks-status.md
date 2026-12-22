@@ -4,6 +4,7 @@ Last Updated: 2026-12-23
 Scope: ExcelReport開発 - issue #36 formulaRef の矩形対応 / issue #16 シート間参照 / issue #43 非同期api対応 / issue #58 Excelテンプレート対応（実装完了） / issue #61 ExcelTemplateのsheet repeat定義対応（実装完了） / README刷新（Chart・Async）
 
 ## Progress Summary
+- 2026-12-23 issue #36: I36-01〜03 の修正を `4763b80` に固定。元の独立実験を再実行し、系列終点の名前衝突・親系列への書式・図表系列の残存を確認。 [修正・検証内容](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)
 
 - 2026-12-23 issue #36: 通常再レビューで N36-01 の解消、必須指摘0件を確認。製品とテスト用 XSD の同期漏れは3ケースの回帰テストで検出できるようにしたため、別の汎用スキル変更は追加しない。公式PR CI・正式独立レビューはこれから。 [通常レビュー](../reports/issue36-normal-review.md)
 

@@ -3,6 +3,7 @@
 Last Updated: 2026-12-23
 
 ## Overall Progress
+- 2026-12-23 issue #36: Draft #66 の独立レビューで指摘された系列終点・条件付き書式の親スコープ・チャート試験の3点を修正。修正後の独立再レビューは未実施。 [実装報告](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)
 
 - 2026-12-23 issue #36: 通常再レビューで N36-01 の解消、必須指摘0件を確認。製品とテスト用 XSD の同期漏れは3ケースの回帰テストで検出できるようにしたため、別の汎用スキル変更は追加しない。公式PR CI・正式独立レビューはこれから。 [通常レビュー](../reports/issue36-normal-review.md)
 
