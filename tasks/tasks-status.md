@@ -1,6 +1,8 @@
 # Tasks Status
 
 Last Updated: 2026-12-23
+
+- 2026-12-23 issue #36: `4763b80` の修正差分と `88978ef` の報告に対する通常判定GO、必須0件。試験名299件と成功名の完全一致を確認。公開版のCIと同一独立担当の解消確認が残っています。 [通常レビュー](../reports/issue36-normal-review.md)
 Scope: ExcelReport開発 - issue #36 formulaRef の矩形対応 / issue #16 シート間参照 / issue #43 非同期api対応 / issue #58 Excelテンプレート対応（実装完了） / issue #61 ExcelTemplateのsheet repeat定義対応（実装完了） / README刷新（Chart・Async）
 
 ## Progress Summary
