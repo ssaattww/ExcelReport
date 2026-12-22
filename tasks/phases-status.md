@@ -3,7 +3,7 @@
 Last Updated: 2026-12-23
 
 ## Overall Progress
-- 2026-12-23: issue #60 は実装・ローカル検証段階。正式な最終差分のレビューは別途行う。[実装・試験記録](../reports/issue60-diagnostic-culture.md)。
+- 2026-12-23: issue #60 は実装・ローカル検証段階。通常レビュー必須0。公式CIと正式独立レビューは別工程。[実装・試験記録](../reports/issue60-diagnostic-culture.md)。 [通常レビュー](../reports/issue60-normal-review.md)。
 
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応を完了。`__sheet_meta/__workbook_meta` shape 抽出、Workbook階層XMLパース/検証、`sheet@from/var` 出力、converter/E2E検証を実装し、sub-agent review（`gpt-5.3-codex` / high）round2で `No findings` を確認（`reports/issue61-review-round1.md`, `reports/issue61-review-round2.md`）
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応の実装準備として、必要作業を 3 フェーズ（抽出/検証、契約/出力、統合検証）へ再分解し `tasks-status` と同期
