@@ -5,6 +5,8 @@ Scope: ExcelReport開発 - issue #36 formulaRef の矩形対応 / issue #16 シ�
 
 ## Progress Summary
 
+- 2026-12-23 issue #36: 通常再レビューで N36-01 の解消、必須指摘0件を確認。製品とテスト用 XSD の同期漏れは3ケースの回帰テストで検出できるようにしたため、別の汎用スキル変更は追加しない。公式PR CI・正式独立レビューはこれから。 [通常レビュー](../reports/issue36-normal-review.md)
+
 - 2026-12-23 issue #36: grid／repeat の系列名、完全な矩形の解決、穴の診断、標準・fixture XSD の同期を確認。追加18件／全285件成功。PR・CI・マージは未実施。 [実装報告](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)
 - 2026-04-16 issue#61 ExcelTemplateのsheet repeat定義対応（実装完了）: `__sheet_meta/__workbook_meta` shape 抽出、Workbook階層XMLパース/検証、`sheet@from/var` 契約拡張、serializer出力、converter/E2Eテストを実装。sub-agent review（`gpt-5.3-codex` / high）を2ラウンド実施し、round2で `No findings`（`reports/issue61-review-round1.md`, `reports/issue61-review-round2.md`）
 - 2026-04-16 issue#61 ExcelTemplateのsheet repeat定義対応（計画更新）: 実装に必要な作業を再分解し、`__sheet_meta/__workbook_meta` の抽出・検証・契約拡張・シリアライズ・統合検証までを `R61-01..R61-08` として再定義
