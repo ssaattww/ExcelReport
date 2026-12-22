@@ -614,6 +614,8 @@ root.Lines.Select((value, index) => new { value, index });
 
 A1、A2、B2 だけが系列で、B1 が空欄または別の値なら、A1:B2 はその系列ではない。数式の `#{Block:BlockEnd}` または条件付き書式の `at="Block"` がこの範囲を要求すると、`FormulaRefSeriesNotRectangular`（Fatal）となり、ブックは生成されない。先頭・末尾だけを指定する点参照にはこの制限はない。内側の対象外セルも含めたいときは `A1:B2` のような明示範囲、または `grid area="BlockArea"` と `#{BlockArea:BlockArea}` を使う。
 
+別の系列に `BlockEnd` という名前があっても、`#{Block:BlockEnd}` は系列 `Block` の全体を指す。単独の点参照は従来の名前解決順を使う。条件付き書式で親のローカル系列を使う場合は定義位置から最も近い系列が対象になり、同名の明示 area がある場合は area が優先される。
+
 チャートの各系列は従来どおり縦一列か横一行の連続範囲を指定する。二次元の表を一系列としては描画しない。
 
 ### 9.4 具体例（sheet repeat + シート間参照）

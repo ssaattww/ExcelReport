@@ -256,7 +256,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                     return match.Value;
                 }
 
-                var startArea = FindNamedArea(startName, scopePath, context, issues);
+                var startArea = FindNamedArea(startName, scopePath, context.LocalAreasByScope, context.GlobalAreas, issues);
                 if (startArea is null)
                 {
                     return match.Value;
@@ -275,16 +275,22 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                     return match.Value;
                 }
 
-                var endArea = FindNamedArea(endName, scopePath, context, issues);
+                var endArea = FindNamedArea(endName, scopePath, context.LocalAreasByScope, context.GlobalAreas, issues);
                 if (endArea is null)
                 {
                     return match.Value;
                 }
 
-                if (endName == startName + "End" && startArea.FormulaSeriesArea is { } series &&
-                    ReferenceEquals(series, endArea.FormulaSeriesArea))
+                if (endName == startName + "End" && startArea.FormulaSeriesArea is { } owner && endArea.FormulaSeriesArea is not null)
                 {
-                    return ToRangeReference(series);
+                    // The name and its generated End may also be declared by other series.
+                    // Rectangles follow the named series; standalone points keep their original aliases.
+                    var series = owner.Name == startName ? owner : FindNamedArea(
+                        startName, scopePath, context.LocalFormulaSeriesAreasByScope, context.GlobalFormulaSeriesAreas, null);
+                    if (series is not null)
+                    {
+                        return ToRangeReference(series);
+                    }
                 }
 
                 var endReference = ToCellReference(endArea.BottomRow, endArea.RightColumn);
@@ -366,31 +372,19 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
     private static NamedAreaState? FindNamedArea(
         string name,
         string scopePath,
-        FormulaPlaceholderContext context,
+        IReadOnlyDictionary<string, Dictionary<string, NamedAreaState>> localAreas,
+        IReadOnlyDictionary<string, NamedAreaState> globalAreas,
         IList<Issue>? issues)
     {
-        var currentScope = scopePath;
-        while (currentScope.Length > 0)
+        if (FindVisibleLocalArea(name, scopePath, localAreas) is { } visible)
         {
-            if (context.LocalAreasByScope.TryGetValue(currentScope, out var scopedAreas)
-                && scopedAreas.TryGetValue(name, out var scopedArea))
-            {
-                return scopedArea;
-            }
-
-            var separatorIndex = currentScope.LastIndexOf('/');
-            if (separatorIndex <= 0)
-            {
-                break;
-            }
-
-            currentScope = currentScope[..separatorIndex];
+            return visible;
         }
 
-        var hasGlobalArea = context.GlobalAreas.TryGetValue(name, out var globalArea);
+        var hasGlobalArea = globalAreas.TryGetValue(name, out var globalArea);
 
         // Allow sibling visibility by resolving a unique descendant local area under the current scope.
-        if (TryResolveUniqueDescendantLocalArea(name, scopePath, context.LocalAreasByScope, out var descendantArea, out var descendantMatchCount))
+        if (TryResolveUniqueDescendantLocalArea(name, scopePath, localAreas, out var descendantArea, out var descendantMatchCount))
         {
             if (hasGlobalArea)
             {
@@ -411,6 +405,30 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         }
 
         return hasGlobalArea ? globalArea : null;
+    }
+
+    private static NamedAreaState? FindVisibleLocalArea(
+        string name, string scopePath, IReadOnlyDictionary<string, Dictionary<string, NamedAreaState>> localAreas)
+    {
+        var currentScope = scopePath;
+        while (currentScope.Length > 0)
+        {
+            if (localAreas.TryGetValue(currentScope, out var scopedAreas)
+                && scopedAreas.TryGetValue(name, out var scopedArea))
+            {
+                return scopedArea;
+            }
+
+            var separatorIndex = currentScope.LastIndexOf('/');
+            if (separatorIndex <= 0)
+            {
+                break;
+            }
+
+            currentScope = currentScope[..separatorIndex];
+        }
+
+        return null;
     }
 
     private static bool TryResolveUniqueDescendantLocalArea(
@@ -1141,6 +1159,11 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         if (namedAreas.TryGetValue(target, out var namedArea))
         {
             return [ToRangeReference(namedArea)];
+        }
+
+        if (FindVisibleLocalArea(target, definitionScopePath, formulaPlaceholderContext.LocalFormulaSeriesAreasByScope) is { } visible)
+        {
+            return [ToRangeReference(visible)];
         }
 
         var localSeriesAreas = ResolveLocalFormulaRefSeriesAreas(target, formulaPlaceholderContext.LocalFormulaSeriesAreasByScope, definitionScopePath);

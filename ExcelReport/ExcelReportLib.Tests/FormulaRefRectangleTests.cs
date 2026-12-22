@@ -1,3 +1,5 @@
+using DocumentFormat.OpenXml.Packaging;
+using C = DocumentFormat.OpenXml.Drawing.Charts;
 using System.IO.Compression;
 using System.Xml.Linq;
 using System.Xml.Schema;
@@ -197,19 +199,128 @@ public sealed class FormulaRefRectangleTests
         Assert.Contains(result.Issues, i => i.Kind == DSL.IssueKind.FormulaRefSeriesNotRectangular);
     }
 
-    /// <summary>縦一列でも途中に欠けた値があれば、チャートに無関係な値を取り込みません。</summary>
-    [Fact]
-    public void ChartRejectsGapWithinOneDimension()
+    /// <summary>同名の自動終点と別系列があっても、範囲は開始系列そのものを使用します。</summary>
+    /// <param name="declareEndFirst">終点と同名の別系列を先に宣言するか。</param>
+    /// <param name="complete">開始系列が矩形全体を含むか。</param>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void SeriesRangeDoesNotUseAnotherSeriesAsEndpoint(bool declareEndFirst, bool complete)
     {
-        const string layout = """
-            <grid><cell formulaRef="M" value="1"/><cell r="2" value="999"/><cell r="3" formulaRef="M" value="3"/></grid>
-            <chart type="barStacked" r="5" c="3" width="6" height="5" category="M"><series name="v" value="M"/></chart>
-            """;
+        const string end = "<cell r='1' c='1' formulaRef='MEnd' value='8'/>";
+        var mark = "<grid formulaRef='M'><cell c='2' value='1'/>" + (complete ? "<cell c='3' value='2'/>" : "") + "<cell c='4' value='4'/></grid>";
+        var layout = (declareEndFirst ? end + mark : mark + end) + (complete ? "" : "<cell c='3' value='999'/>");
+        var result = Generate(layout + Sum + "<cell r='4' c='2' value='=#{MEnd}'/><cell r='4' c='3' value='=SUM(#{MEnd:MEndEnd})'/>");
+        if (!complete)
+        {
+            Assert.Null(result.Output);
+            Assert.Contains(result.Issues, i => i.Kind == DSL.IssueKind.FormulaRefSeriesNotRectangular);
+            return;
+        }
+        var f = Formulas(result);
+        Assert.Equal("SUM(B1:D1)", f["A4"]);
+        Assert.Equal("A1", f["B4"]);
+        Assert.Equal("SUM(A1:A1)", f["C4"]);
+    }
+
+    private const string BandRule = "<conditionalFormatting at='Band' minColor='#112233' maxColor='#AABBCC'/>";
+    private const string Band = "formulaRef='Band' formulaRefScope='local'";
+
+    /// <summary>規則がローカルな系列の内側にあれば、定義位置からその矩形を検証します。</summary>
+    /// <param name="repeat">系列を repeat に付けるか、親 grid に付けるか。</param>
+    /// <param name="complete">欠けのない系列を生成するか。</param>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void ConditionalFormattingSeesEnclosingLocalSeries(bool repeat, bool complete)
+    {
+        var cells = "<cell value='1'/>" + (complete ? "" : "<cell c='3' value='3'/>");
+        var layout = repeat
+            ? $"<repeat direction='down' from='@(root.Rows)' {Band}>{BandRule}<grid>{cells}</grid></repeat>"
+            : $"<grid {Band}><grid>{BandRule}{cells}</grid></grid>";
         var result = Generate(layout);
+        if (!complete)
+        {
+            Assert.Null(result.Output);
+            Assert.Contains(result.Issues, i => i.Kind == DSL.IssueKind.FormulaRefSeriesNotRectangular);
+            return;
+        }
+        Assert.Empty(result.Issues);
+        var expected = repeat ? "$A$1:$A$2" : "$A$1:$A$1";
+        var refs = ConditionalRanges(result);
+        Assert.NotEmpty(refs);
+        Assert.All(refs, range => Assert.Equal(expected, range));
+    }
+
+    /// <summary>別の反復・兄弟・シート直下の規則には、親系列のローカル名を公開しません。</summary>
+    [Fact]
+    public void OnlyRulesInsideLocalGroupSeeIt()
+    {
+        var result = Generate(BandRule + $"<repeat direction='down' from='@(root.Rows)' var='row'><grid><repeat c='1' direction='right' from='@(row.Values)' {Band}><cell value='1'/></repeat><grid>{BandRule}<cell c='3' value='2'/></grid></grid></repeat>");
         Assert.NotNull(result.Output);
-        Assert.Contains(result.Issues, i => i.Kind == DSL.IssueKind.FormulaRefSeriesNot1DContinuous);
-        using var zip = new ZipArchive(new MemoryStream(result.Output.ToArray()));
-        Assert.DoesNotContain(zip.Entries, e => e.FullName.StartsWith("xl/charts/", StringComparison.Ordinal));
+        Assert.Empty(ConditionalRanges(result));
+    }
+
+    /// <summary>各反復の内側に同名の親グループがあっても、規則はその反復の座標だけに適用します。</summary>
+    [Fact]
+    public void NestedRulesStayInTheirOwnIteration()
+    {
+        var result = Generate($"<repeat direction='down' from='@(root.Rows)'><grid {Band}><grid>{BandRule}<cell value='1'/></grid></grid></repeat>");
+        Assert.Empty(result.Issues);
+        Assert.Equal(new[] { "$A$1:$A$1", "$A$2:$A$2" }, ConditionalRanges(result));
+    }
+
+    /// <summary>条件付き書式の明示 area は、同名のローカル系列より優先します。</summary>
+    [Fact]
+    public void ConditionalFormattingPrefersExplicitAreaToLocalGroup()
+    {
+        var result = Generate($"<grid area='Band' {Band}><grid>{BandRule}<cell value='1'/><cell c='3' value='3'/></grid></grid>");
+        Assert.Empty(result.Issues);
+        Assert.Equal(new[] { "$A$1:$C$1" }, ConditionalRanges(result));
+    }
+
+    private static string[] ConditionalRanges(ReportGeneratorResult result)
+    {
+        var ws = Worksheet(result);
+        return ws.Descendants(ws.Root!.Name.Namespace + "conditionalFormatting")
+            .Select(cf => cf.Attribute("sqref")!.Value).ToArray();
+    }
+
+    /// <summary>実際の図表パーツ経由で、チャート全体の除外と値系列だけの除外を区別します。</summary>
+    /// <param name="complete">値系列 M が途中で途切れないか。</param>
+    /// <param name="category">カテゴリとして使用する範囲名またはアドレス。</param>
+    /// <param name="includeGoodSeries">常に有効な値系列を追加するか。</param>
+    /// <param name="expectedSeries">唯一残る系列名。チャートがない場合は null。</param>
+    [Theory]
+    [InlineData(true, "M", false, "candidate")]
+    [InlineData(false, "M", true, null)]
+    [InlineData(false, "A1:A3", false, null)]
+    [InlineData(false, "A1:A3", true, "ok")]
+    public void ChartRelationshipsReflectUsableSeries(bool complete, string category, bool includeGoodSeries, string? expectedSeries)
+    {
+        var middle = complete ? "formulaRef='M'" : "";
+        var values = includeGoodSeries ? "<series name='ok' value='A1:A3'/>" : "";
+        var result = Generate($"<grid><cell formulaRef='M' value='1'/><cell r='2' {middle} value='999'/><cell r='3' formulaRef='M' value='3'/></grid>" +
+            $"<chart type='barStacked' r='5' c='3' width='6' height='5' category='{category}'>{values}<series name='candidate' value='M'/></chart>");
+        Assert.NotNull(result.Output);
+        Assert.Equal(!complete, result.Issues.Any(i => i.Kind == DSL.IssueKind.FormulaRefSeriesNot1DContinuous));
+        using var doc = SpreadsheetDocument.Open(new MemoryStream(result.Output.ToArray()), false);
+        var book = doc.WorkbookPart!;
+        var sheet = book.Workbook.Descendants<DocumentFormat.OpenXml.Spreadsheet.Sheet>().Single(s => s.Name == "S");
+        var worksheet = (WorksheetPart)book.GetPartById(sheet.Id!.Value!);
+        var parts = worksheet.DrawingsPart?.ChartParts.ToArray() ?? [];
+        if (expectedSeries is null)
+        {
+            Assert.Empty(parts);
+            return;
+        }
+        var chart = Assert.Single(parts);
+        var series = Assert.Single(chart.ChartSpace.Descendants<C.BarChartSeries>());
+        Assert.Equal(expectedSeries, series.GetFirstChild<C.SeriesText>()!.InnerText);
     }
 
     private static ReportGeneratorResult Generate(string layout) =>
