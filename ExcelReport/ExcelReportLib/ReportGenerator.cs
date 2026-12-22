@@ -192,7 +192,8 @@ public sealed class ReportGenerator
         }
         catch (InvalidOperationException ex)
         {
-            var issue = CreateFatalIssue(ex.Message, IssueKind.InvalidAttributeValue);
+            var kind = ex is NonRectangularFormulaRefException ? IssueKind.FormulaRefSeriesNotRectangular : IssueKind.InvalidAttributeValue;
+            var issue = CreateFatalIssue(ex.Message, kind);
             return CreateFatalResult(issues, logger, issue, ReportPhase.LayoutExpanding);
         }
 

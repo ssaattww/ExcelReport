@@ -18,6 +18,13 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
         /// Gets the target area name.
         /// </summary>
         public string? AreaName { get; init; }
+
+        /// <summary>展開されたセルをまとめる数式参照の系列名。</summary>
+        public string? FormulaRef { get; }
+
+        /// <summary>系列の可視範囲。省略時は global。</summary>
+        public string? FormulaRefScope { get; }
+
         
         /// <summary>
         /// fromの生値
@@ -120,6 +127,8 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
             }
             LayoutNodeAst? body = layoutElems?.Select(e => LayoutNodeAst.LayoutNodeAstFactory(e, issues)).FirstOrDefault() ?? null;
             
+            FormulaRef = repeatElem.Attribute("formulaRef")?.Value.Trim();
+            FormulaRefScope = ReadFormulaRefScope(repeatElem, issues);
             AreaName = areaName;
             FromExprRaw = fromExprRaw;
             VarName = varNameStr;

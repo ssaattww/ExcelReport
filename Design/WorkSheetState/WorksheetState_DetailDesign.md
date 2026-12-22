@@ -56,8 +56,7 @@ Excel 出力に必要な **最終的・完全なシート状態モデル** を�
    - 競合時の Warning Issue 生成
 
 4. **formulaRef 系列の展開**
-   - 1 次元連続系列であることを前提に、セル座標リストを保持
-   - 空系列時の Warning 追加
+   - 展開セルを名前とスコープで分類し、点参照と矩形範囲を解決
 
 5. **スタイル辞書（StyleSnapshot）の構築**
    - FinalStyle から StyleSnapshot を生成
@@ -307,17 +306,9 @@ Area
 - 同名 Area が複数ある場合は後勝ち  
 - Warning Issue を追加
 
-## 4.9 FormulaSeries（formulaRef 系列）
+## 4.9 formulaRef 系列
 
-```
-FormulaSeries
-  - Name: string
-  - Orientation: Row / Column
-  - Cells: List<(Row, Col)>
-```
-
-- LayoutEngine が 1次元連続を保証  
-- 空系列は Warning
+シート内のセルを（系列名、ローカルスコープまたは global）で分類する。一つのセルが親グループと自身から同じ系列名を受けたときは一度だけ数える。行優先順の先頭・末尾は点参照、全メンバーの外接矩形は範囲参照に使う。
 
 ---
 
@@ -362,9 +353,7 @@ Renderer が直接利用できる WorksheetWorkbookState を構築する。
 
 ## 5.5 FormulaSeries の構築
 
-- LayoutEngine が 1D 連続性を保証
-- 空系列は Warning
-- 方向（Row / Column）とセル座標列を保持
+セルの重なりを検証した後で、各メンバーの結合範囲を含むセル数を合計する。これが外接矩形のセル数と一致すれば全域が系列に属する。矩形の内部をセル単位で走査する必要はない。数式の系列範囲と条件付き書式の対象はこの判定を使い、チャート系列はさらに一次元であることを要求する。展開結果が空なら系列名は登録されない。
 
 ## 5.6 StyleSnapshot の構築
 

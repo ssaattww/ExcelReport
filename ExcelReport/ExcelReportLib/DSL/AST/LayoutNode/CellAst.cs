@@ -46,7 +46,6 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
             var formulaAttr = elem.Attribute("formula");
             var styleRefAttr = elem.Attribute("styleRef");
             var formulaRefAttr = elem.Attribute("formulaRef");
-            var formulaRefScopeAttr = elem.Attribute("formulaRefScope");
 
             ValueRaw = ResolvePreferredText(
                 elem,
@@ -57,35 +56,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
             FormulaRaw = formulaAttr?.Value;
             StyleRefShortcut = styleRefAttr?.Value;
             FormulaRef = formulaRefAttr?.Value;
-            FormulaRefScope = NormalizeFormulaRefScope(formulaRefScopeAttr?.Value, elem, issues);
-        }
-
-        private static string? NormalizeFormulaRefScope(string? rawScope, XElement owner, List<Issue> issues)
-        {
-            if (string.IsNullOrWhiteSpace(rawScope))
-            {
-                return null;
-            }
-
-            if (string.Equals(rawScope, "local", StringComparison.OrdinalIgnoreCase))
-            {
-                return "local";
-            }
-
-            if (string.Equals(rawScope, "global", StringComparison.OrdinalIgnoreCase))
-            {
-                return "global";
-            }
-
-            issues.Add(new Issue
-            {
-                Severity = IssueSeverity.Warning,
-                Kind = IssueKind.InvalidAttributeValue,
-                Message = $"<cell> 要素の formulaRefScope には 'local' または 'global' を指定してください。'{rawScope}' は無効のため 'global' として扱います。",
-                Span = SourceSpan.CreateSpanAttributes(owner),
-            });
-
-            return "global";
+            FormulaRefScope = ReadFormulaRefScope(elem, issues);
         }
 
         private static string ResolvePreferredText(

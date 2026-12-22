@@ -27,6 +27,17 @@ This file tracks breaking changes (non-backward-compatible behavior changes in D
 
 ## Breaking Change Entries
 
+### BC-20261223-01: Reject formulaRef ranges that contain non-members
+- Version before change: 2.2.0
+- Planned effective version: after 2.2.0
+- Confirmed effective version: pending
+- Confirmed version source: GitHub Releases (`tagName`)
+- Change date: 2026-12-23
+- Scope: formula series ranges `#{Name:NameEnd}`, conditional-formatting targets, and chart series.
+- Change detail: An incomplete rectangle previously could quietly include unrelated cells. Requesting it as a formula or conditional-formatting range now stops generation with `FormulaRefSeriesNotRectangular`. An incomplete one-dimensional chart series now reports the existing `FormulaRefSeriesNot1DContinuous` diagnostic. Single-point references keep their previous behavior.
+- Migration: Mark the entire rectangle only when every cell belongs to the series. To include gaps deliberately, use an explicit reference such as `A1:B2`, or name the enclosing grid with `area="Block"` and use `#{Block:Block}`. Use separate ranges if the gaps must be excluded.
+- Compatibility: conditionally compatible
+
 ### BC-20260405-01: Treat `cell@value` expression result beginning with `=` as formula
 - Version before change: 2.0.3
 - Planned effective version: after 2.0.3

@@ -1098,7 +1098,7 @@ namespace ExcelReportLib.DSL
         /// </summary>
         UnsupportedExcelTemplateFeature,
         /// <summary>
-        /// A formula reference series must be a single continuous one-dimensional range.
+        /// A chart reference must be a single continuous one-dimensional range.
         /// </summary>
         FormulaRefSeriesNot1DContinuous,
         /// <summary>
@@ -1121,6 +1121,8 @@ namespace ExcelReportLib.DSL
         /// Represents the expression runtime error option.
         /// </summary>
         ExpressionRuntimeError,
+        /// <summary>数式または条件付き書式が対象外のセルを含む系列を矩形範囲として要求しました。</summary>
+        FormulaRefSeriesNotRectangular,
     }
 
     /// <summary>
