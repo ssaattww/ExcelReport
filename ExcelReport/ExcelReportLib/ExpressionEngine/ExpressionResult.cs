@@ -21,6 +21,9 @@ public sealed class ExpressionResult
     /// </summary>
     public object? Value { get; }
 
+    internal object? GetDisplayValue(System.Globalization.CultureInfo? culture) =>
+        culture is not null && HasError ? $"#ERR({Issues[0].GetMessage(culture)})" : Value;
+
     /// <summary>
     /// Gets the issues.
     /// </summary>

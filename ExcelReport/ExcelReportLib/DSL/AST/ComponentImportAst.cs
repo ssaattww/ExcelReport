@@ -61,6 +61,7 @@ namespace ExcelReportLib.DSL.AST
                         Kind = IssueKind.UndefinedRequiredAttribute,
                         Severity = IssueSeverity.Error,
                         Message = "componentImport 要素に href 属性がありません。",
+                        EnglishMessage = "The <componentImport> element requires an href attribute.",
                         Span = Span,
                     });
                 HrefRaw = string.Empty;
@@ -78,6 +79,7 @@ namespace ExcelReportLib.DSL.AST
                         Kind = IssueKind.LoadFile,
                         Severity = IssueSeverity.Info,
                         Message = "DSL ファイルのディレクトリが指定されていないため、カレントディレクトリを使用します。",
+                        EnglishMessage = "No DSL file directory was supplied; using the current directory.",
                         Span = Span,
                     });
             }
@@ -91,6 +93,7 @@ namespace ExcelReportLib.DSL.AST
                         Kind = IssueKind.LoadFile,
                         Severity = IssueSeverity.Error,
                         Message = $"componentImport で指定されたファイルが見つかりません: {PathStr} filePathでDSL Parserを呼び出すことを検討してください",
+                        EnglishMessage = $"The file specified by <componentImport> was not found: {PathStr}. Parse from a file to resolve relative paths against its directory.",
                         Span = Span,
                     });
                 return;
@@ -109,6 +112,7 @@ namespace ExcelReportLib.DSL.AST
                         Severity = IssueSeverity.Fatal,
                         Kind = IssueKind.SchemaViolation,
                         Message = $"componentImport の namespace は '{DslContract.NamespaceUri}' のみサポートします。入力: '{ns.NamespaceName}' ({PathStr})",
+                        EnglishMessage = $"Unsupported namespace '{ns.NamespaceName}' in <componentImport>; expected '{DslContract.NamespaceUri}' ({PathStr}).",
                         Span = SourceSpan.CreateSpanAttributes(doc.Root!),
                     });
                     return;
@@ -121,6 +125,7 @@ namespace ExcelReportLib.DSL.AST
                         Severity = IssueSeverity.Fatal,
                         Kind = IssueKind.SchemaViolation,
                         Message = $"componentImport のルート要素は <{ComponentsAst.TagName}> である必要があります。入力: <{doc.Root!.Name.LocalName}> ({PathStr})",
+                        EnglishMessage = $"The root of a <componentImport> file must be <{ComponentsAst.TagName}>; found <{doc.Root!.Name.LocalName}> ({PathStr}).",
                         Span = SourceSpan.CreateSpanAttributes(doc.Root!),
                     });
                     return;

@@ -200,6 +200,8 @@ public sealed class LogEntry
 
 ## 5. 公開 API
 ### 5.1 IReportLogger
+標準の `ReportLogger.DiagnosticCulture` はログの表示言語を指定する。下記の `issue.Message` を本文に用いる例は既定時のもの。英語指定時は `issue.GetMessage(culture)` の結果を本文に用い、ログが参照する元の `Issue` は変更しない。
+
 ```csharp
 public interface IReportLogger
 {

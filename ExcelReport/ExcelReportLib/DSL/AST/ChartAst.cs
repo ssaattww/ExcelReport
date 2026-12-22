@@ -49,6 +49,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<chartPalette> で color key が重複しています。後勝ちで扱います: {duplicatedKey}",
+                    EnglishMessage = $"Duplicate color key in <chartPalette>; the last value wins: {duplicatedKey}",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -100,6 +101,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<color> 要素に key 属性がありません。",
+                    EnglishMessage = "A <color> element requires a nonblank key attribute.",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -111,6 +113,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<color> 要素の value 属性が不正です。'#RRGGBB' を指定してください: {value}",
+                    EnglishMessage = $"Invalid color on <color>; expected #RRGGBB: {value}",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -226,6 +229,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<chart> 要素に type 属性がありません。",
+                    EnglishMessage = "A <chart> element requires a nonblank type attribute.",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -236,6 +240,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<chart> 要素の type 属性が不正です: {chartType}",
+                    EnglishMessage = $"Invalid 'type' attribute on <chart>: {chartType}",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -248,6 +253,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<chart> 要素に category 属性がありません。",
+                    EnglishMessage = "A <chart> element requires a nonblank category attribute.",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -265,6 +271,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<chart> 要素の legend 属性が不正です: {legend}",
+                    EnglishMessage = $"Invalid 'legend' attribute on <chart>: {legend}",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -283,6 +290,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredElement,
                     Message = "<chart> 要素には 1 つ以上の <series> 要素が必要です。",
+                    EnglishMessage = "A <chart> element requires at least one <series> element.",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -335,6 +343,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = $"<chart> 要素に {attributeName} 属性がありません。",
+                    EnglishMessage = $"The {attributeName} attribute is required on <chart>.",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
                 return 1;
@@ -350,6 +359,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<chart> 要素の {attributeName} 属性が不正です。1 以上の整数を指定してください。",
+                EnglishMessage = $"Invalid {attributeName} on <chart>; expected a positive 32-bit integer.",
                 Span = SourceSpan.CreateSpanAttributes(element),
             });
 
@@ -378,6 +388,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<chart> 要素の {attributeName} 属性が不正です。1 以上の整数を指定してください。",
+                EnglishMessage = $"Invalid {attributeName} on <chart>; expected a positive 32-bit integer.",
                 Span = SourceSpan.CreateSpanAttributes(element),
             });
 
@@ -417,6 +428,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Warning,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<chart> 要素の {attributeName} 属性が不正です。'{attribute.Value}' は false として扱います。",
+                    EnglishMessage = $"Invalid '{attributeName}' attribute on <chart>: '{attribute.Value}' is treated as false.",
                 Span = SourceSpan.CreateSpanAttributes(element),
             });
 
@@ -479,6 +491,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<series> 要素に value 属性がありません。",
+                    EnglishMessage = "A <series> element requires a nonblank value attribute.",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }
@@ -491,6 +504,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<series> 要素の color 属性が不正です。'#RRGGBB' を指定してください: {color}",
+                    EnglishMessage = $"Invalid color on <series>; expected #RRGGBB: {color}",
                     Span = SourceSpan.CreateSpanAttributes(element),
                 });
             }

@@ -82,6 +82,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                 Severity = IssueSeverity.Warning,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<cell> 要素の formulaRefScope には 'local' または 'global' を指定してください。'{rawScope}' は無効のため 'global' として扱います。",
+                EnglishMessage = $"Invalid formulaRefScope on <cell>: '{rawScope}'. Expected 'local' or 'global'; using 'global'.",
                 Span = SourceSpan.CreateSpanAttributes(owner),
             });
 
@@ -102,6 +103,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<cell> 要素の {targetName} は属性と子要素の両方に指定されています。属性値を優先します。",
+                    EnglishMessage = $"The <cell> element specifies {targetName} as both an attribute and a child; the attribute takes precedence.",
                     Span = SourceSpan.CreateSpanAttributes(owner),
                 });
             }

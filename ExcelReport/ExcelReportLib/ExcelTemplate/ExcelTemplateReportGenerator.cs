@@ -44,7 +44,7 @@ public sealed class ExcelTemplateReportGenerator
         var reportOptionsWithLogger = EnsureLogger(reportOptions, logger);
 
         var conversionResult = converter.ConvertToDsl(xlsxPath, effectiveOptions.ConvertOptions);
-        LogIssues(logger, conversionResult.Issues);
+        ReportGenerator.LogIssues(logger, conversionResult.Issues, ReportPhase.Parsing, effectiveOptions.ConvertOptions?.DiagnosticCulture);
 
         if (HasFatal(conversionResult.Issues) || string.IsNullOrWhiteSpace(conversionResult.Text))
         {
@@ -88,11 +88,4 @@ public sealed class ExcelTemplateReportGenerator
     private static bool HasFatal(IEnumerable<Issue> issues) =>
         issues.Any(issue => issue.Severity == IssueSeverity.Fatal);
 
-    private static void LogIssues(IReportLogger logger, IEnumerable<Issue> issues)
-    {
-        foreach (var issue in issues)
-        {
-            logger.LogIssue(issue, ReportPhase.Parsing);
-        }
-    }
 }
