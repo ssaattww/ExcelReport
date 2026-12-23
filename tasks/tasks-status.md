@@ -1,9 +1,10 @@
 # Tasks Status
 
 Last Updated: 2026-12-23
-Scope: ExcelReport開発 - issue #36 formulaRef の矩形対応 / issue #16 シート間参照 / issue #43 非同期api対応 / issue #58 Excelテンプレート対応（実装完了） / issue #61 ExcelTemplateのsheet repeat定義対応（実装完了） / README刷新（Chart・Async）
+Scope: ExcelReport開発 - issue #36 formulaRef の矩形対応 / issue #16 シート間参照 / issue #43 非同期api対応 / issue #58 Excelテンプレート対応（実装完了） / issue #61 ExcelTemplateのsheet repeat定義対応（実装完了） / README刷新（Chart・Async） / issue #60 診断の英語出力
 
 ## Progress Summary
+- 2026-12-23 issue #60: 診断の英語指定と既定互換の回帰試験を追加。[実装・試験記録](../reports/issue60-diagnostic-culture.md)。通常レビュー必須0。公式CIと正式独立レビュー待ち。 [通常レビュー](../reports/issue60-normal-review.md)。
 - 2026-12-23 issue #36: `4763b80` の修正差分と `88978ef` の報告に対する通常判定GO、必須0件。試験名299件と成功名の完全一致を確認。公開版のCIと同一独立担当の解消確認が残っています。 [通常レビュー](../reports/issue36-normal-review.md)
 
 - 2026-12-23 issue #36: I36-01〜03 の修正を `4763b80` に固定。元の独立実験を再実行し、系列終点の名前衝突・親系列への書式・図表系列の残存を確認。 [修正・検証内容](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)

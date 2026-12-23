@@ -67,6 +67,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.InvalidAttributeValue,
                         Message = "<grid> 要素の name 属性は廃止されました。area 属性を使用してください。",
+                        EnglishMessage = "The name attribute on <grid> is obsolete; use area instead.",
                         Span = SourceSpan.CreateSpanAttributes(elem),
                     });
             }
@@ -101,6 +102,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<grid> 要素の {attrName} 属性が不正です。0 以上の整数を指定してください。",
+                    EnglishMessage = $"Invalid {attrName} on <grid>; expected a nonnegative 32-bit integer.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
 

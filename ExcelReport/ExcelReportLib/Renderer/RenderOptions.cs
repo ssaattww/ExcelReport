@@ -5,6 +5,9 @@ namespace ExcelReportLib.Renderer;
 /// </summary>
 public sealed class RenderOptions
 {
+    /// <summary>Optional display language for workbook diagnostics. Unset preserves the original message.</summary>
+    public System.Globalization.CultureInfo? DiagnosticCulture { get; init; }
+
     /// <summary>
     /// Gets or sets the template name.
     /// </summary>

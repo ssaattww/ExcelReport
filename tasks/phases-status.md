@@ -3,6 +3,7 @@
 Last Updated: 2026-12-23
 
 ## Overall Progress
+- 2026-12-23: issue #60 は実装・ローカル検証段階。通常レビュー必須0。公式CIと正式独立レビューは別工程。[実装・試験記録](../reports/issue60-diagnostic-culture.md)。 [通常レビュー](../reports/issue60-normal-review.md)。
 - 2026-12-23 issue #36: 独立指摘3件の修正に対する通常差分確認GO（必須0件、N36-01解消維持）。全299件の分割結果を照合。公式CIと正式独立解消確認は未実施。 [通常レビュー](../reports/issue36-normal-review.md)
 
 - 2026-12-23 issue #36: Draft #66 の独立レビューで指摘された系列終点・条件付き書式の親スコープ・チャート試験の3点を修正。修正後の独立再レビューは未実施。 [実装報告](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)

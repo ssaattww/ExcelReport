@@ -363,6 +363,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         var required = (long)(bottom - top + 1) * (right - left + 1);
         return new NamedAreaState(name, top, left, bottom, right)
         {
+            EnglishGapDiagnostic = covered == required ? null :
+                $"Sheet '{sheet}' formulaRef '{name}' covers only {covered} of {required} cells in {ToCellReference(top, left)}:{ToCellReference(bottom, right)}; it cannot be referenced as a single rectangle.",
             GapDiagnostic = covered == required ? null :
                 $"シート '{sheet}' の formulaRef '{name}' は {ToCellReference(top, left)}:{ToCellReference(bottom, right)} の " +
                 $"{required} セル中 {covered} セルだけを含むため、単一の矩形範囲として参照できません。",
@@ -494,7 +496,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
     {
         if (area.GapDiagnostic is { } message)
         {
-            throw new NonRectangularFormulaRefException(message);
+            throw new NonRectangularFormulaRefException(message, area.EnglishGapDiagnostic);
         }
     }
 
@@ -584,7 +586,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             {
                 AddChartIssue(
                     issues,
-                    $"chart '{chart.Name ?? chart.ChartType}' の category 参照解決に失敗しました: {chart.CategoryReference}");
+                    $"chart '{chart.Name ?? chart.ChartType}' の category 参照解決に失敗しました: {chart.CategoryReference}",
+                    $"Could not resolve the category reference of chart '{chart.Name ?? chart.ChartType}': {chart.CategoryReference}");
                 continue;
             }
 
@@ -604,7 +607,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                 {
                     AddChartIssue(
                         issues,
-                        $"chart '{chart.Name ?? chart.ChartType}' の series 参照解決に失敗しました: {series.ValueReference}");
+                        $"chart '{chart.Name ?? chart.ChartType}' の series 参照解決に失敗しました: {series.ValueReference}",
+                        $"Could not resolve a series reference of chart '{chart.Name ?? chart.ChartType}': {series.ValueReference}");
                     seriesIndex++;
                     continue;
                 }
@@ -613,7 +617,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                 {
                     AddChartIssue(
                         issues,
-                        $"chart '{chart.Name ?? chart.ChartType}' の系列長が不一致です: category={categoryReference.Length}, value={valueReference.Length}");
+                        $"chart '{chart.Name ?? chart.ChartType}' の系列長が不一致です: category={categoryReference.Length}, value={valueReference.Length}",
+                        $"Chart '{chart.Name ?? chart.ChartType}' has inconsistent lengths: category={categoryReference.Length}, value={valueReference.Length}");
                     seriesIndex++;
                     continue;
                 }
@@ -648,7 +653,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             {
                 AddChartIssue(
                     issues,
-                    $"chart '{chart.Name ?? chart.ChartType}' に有効な series が存在しないためスキップしました。");
+                    $"chart '{chart.Name ?? chart.ChartType}' に有効な series が存在しないためスキップしました。",
+                    $"Chart '{chart.Name ?? chart.ChartType}' was skipped because it has no valid series.");
                 continue;
             }
 
@@ -704,7 +710,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             {
                 AddChartIssue(
                     issues,
-                    $"series '{series.Name ?? series.ValueReference}' の colorBy 参照解決に失敗しました: {series.ColorByReference}");
+                    $"series '{series.Name ?? series.ValueReference}' の colorBy 参照解決に失敗しました: {series.ColorByReference}",
+                    $"Could not resolve the colorBy reference of series '{series.Name ?? series.ValueReference}': {series.ColorByReference}");
                 pointColors = null;
                 return false;
             }
@@ -713,7 +720,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             {
                 AddChartIssue(
                     issues,
-                    $"series '{series.Name ?? series.ValueReference}' の colorBy 系列長が不一致です: expected={pointCount}, actual={colorByReference.Length}");
+                    $"series '{series.Name ?? series.ValueReference}' の colorBy 系列長が不一致です: expected={pointCount}, actual={colorByReference.Length}",
+                    $"The colorBy length for series '{series.Name ?? series.ValueReference}' does not match: expected={pointCount}, actual={colorByReference.Length}");
                 pointColors = null;
                 return false;
             }
@@ -795,7 +803,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         {
             AddChartIssue(
                 issues,
-                $"chart 参照 '{rawReference}' は local formulaRef の候補が複数あるため解決できません。");
+                $"chart 参照 '{rawReference}' は local formulaRef の候補が複数あるため解決できません。",
+                $"Chart reference '{rawReference}' could not be resolved because multiple local formulaRef candidates exist.");
             resolution = default!;
             return false;
         }
@@ -824,6 +833,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.FormulaRefSeriesNot1DContinuous,
                 Message = $"chart 参照は 1 次元連続範囲である必要があります: {rawReference}",
+                EnglishMessage = $"A chart reference must be a contiguous one-dimensional range: {rawReference}",
             });
             resolution = default!;
             return false;
@@ -837,7 +847,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             {
                 AddChartIssue(
                     issues,
-                    $"chart の colorBy で cross-sheet 直接範囲はサポートしていません: {rawReference}");
+                    $"chart の colorBy で cross-sheet 直接範囲はサポートしていません: {rawReference}",
+                    $"A direct cross-sheet range is not supported for colorBy: {rawReference}");
                 resolution = default!;
                 return false;
             }
@@ -868,6 +879,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.FormulaRefSeriesNot1DContinuous,
                 Message = $"chart 参照は 1 次元連続範囲である必要があります: {area.Name}",
+                EnglishMessage = $"A chart reference must be a contiguous one-dimensional range: {area.Name}",
             });
             resolution = default!;
             return false;
@@ -1082,7 +1094,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
     private static string ToAbsoluteCellReference(int row, int column) =>
         $"${ColumnIndexToName(column)}${row}";
 
-    private static void AddChartIssue(IList<Issue>? issues, string message)
+    private static void AddChartIssue(IList<Issue>? issues, string message, string englishMessage)
     {
         if (issues is null)
         {
@@ -1094,6 +1106,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             Severity = IssueSeverity.Error,
             Kind = IssueKind.InvalidAttributeValue,
             Message = message,
+            EnglishMessage = englishMessage,
         });
     }
 

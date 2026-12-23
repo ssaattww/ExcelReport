@@ -56,6 +56,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Severity = IssueSeverity.Error,
                     Message = "Use 要素に component 属性がありません。",
+                    EnglishMessage = "The <use> element requires a component attribute.",
                 });
                 return;
             }
@@ -67,6 +68,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = "<use> 要素の instance 属性は廃止されました。area 属性を使用してください。",
+                    EnglishMessage = "The instance attribute on <use> is obsolete; use area instead.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
             }

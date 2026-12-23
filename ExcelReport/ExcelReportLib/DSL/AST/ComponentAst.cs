@@ -61,6 +61,7 @@ namespace ExcelReportLib.DSL.AST
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Severity = IssueSeverity.Error,
                     Message = "Component 要素に name 属性がありません。",
+                    EnglishMessage = "The <component> element requires a name attribute.",
                 });
                 return;
             }
@@ -73,6 +74,7 @@ namespace ExcelReportLib.DSL.AST
                     Kind = IssueKind.UndefinedRequiredElement, 
                     Severity = IssueSeverity.Warning,
                     Message = "Component 要素に有効なレイアウトノードが含まれていません。",
+                    EnglishMessage = "The <component> element has no valid layout child.",
                 });
                 return;
             }

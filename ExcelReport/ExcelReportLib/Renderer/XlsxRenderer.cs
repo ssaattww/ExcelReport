@@ -124,7 +124,7 @@ public sealed class XlsxRenderer : IRenderer
                     sheets,
                     ref nextSheetId,
                     "_Issues",
-                    BuildIssuesWorksheet(effectiveIssues));
+                    BuildIssuesWorksheet(effectiveIssues, effectiveOptions.DiagnosticCulture));
                 CompleteUnit("Rendered worksheet: _Issues");
             }
 
@@ -960,7 +960,7 @@ public sealed class XlsxRenderer : IRenderer
         return (int)Math.Min(int.MaxValue, units);
     }
 
-    private static Worksheet BuildIssuesWorksheet(IReadOnlyList<Issue> issues)
+    private static Worksheet BuildIssuesWorksheet(IReadOnlyList<Issue> issues, CultureInfo? diagnosticCulture)
     {
         var rows = new[]
         {
@@ -970,7 +970,7 @@ public sealed class XlsxRenderer : IRenderer
                 issue => new[]
                 {
                     issue.Severity.ToString(),
-                    issue.Message,
+                    diagnosticCulture is null ? issue.Message : issue.GetMessage(diagnosticCulture),
                     issue.Kind.ToString(),
                     issue.Span is null ? string.Empty : $"L{issue.Span.Line}:C{issue.Span.Column}",
                 }));

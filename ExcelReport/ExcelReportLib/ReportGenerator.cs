@@ -58,7 +58,7 @@ public sealed class ReportGenerator
         CancellationToken cancellationToken = default)
     {
         var effectiveOptions = options ?? new ReportGeneratorOptions();
-        var logger = effectiveOptions.Logger ?? new ReportLogger();
+        var logger = effectiveOptions.Logger ?? new ReportLogger { DiagnosticCulture = effectiveOptions.RenderOptions?.DiagnosticCulture };
         var issues = new List<Issue>();
 
         try
@@ -66,9 +66,7 @@ public sealed class ReportGenerator
             if (string.IsNullOrWhiteSpace(dsl))
             {
                 var issue = CreateFatalIssue("DSL text is required.");
-                issues.Add(issue);
-                logger.LogIssue(issue, ReportPhase.Parsing);
-                return CreateResult(renderResult: null, issues, logger, abortedByFatal: true);
+                return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing, effectiveOptions.RenderOptions?.DiagnosticCulture);
             }
 
             logger.Info("Parsing DSL.", ReportPhase.Parsing);
@@ -76,6 +74,7 @@ public sealed class ReportGenerator
                 dsl,
                 new DslParserOptions
                 {
+                    DiagnosticCulture = effectiveOptions.RenderOptions?.DiagnosticCulture,
                     EnableSchemaValidation = effectiveOptions.EnableSchemaValidation,
                     TreatExpressionSyntaxErrorAsFatal = effectiveOptions.TreatExpressionSyntaxErrorAsFatal,
                 });
@@ -104,7 +103,7 @@ public sealed class ReportGenerator
         CancellationToken cancellationToken = default)
     {
         var effectiveOptions = options ?? new ReportGeneratorOptions();
-        var logger = effectiveOptions.Logger ?? new ReportLogger();
+        var logger = effectiveOptions.Logger ?? new ReportLogger { DiagnosticCulture = effectiveOptions.RenderOptions?.DiagnosticCulture };
         var issues = new List<Issue>();
 
         try
@@ -112,13 +111,13 @@ public sealed class ReportGenerator
             if (string.IsNullOrWhiteSpace(dslFilePath))
             {
                 var issue = CreateFatalIssue("DSL file path is required.", IssueKind.LoadFile);
-                return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing);
+                return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing, effectiveOptions.RenderOptions?.DiagnosticCulture);
             }
 
             if (!File.Exists(dslFilePath))
             {
                 var issue = CreateFatalIssue($"DSL file not found: {dslFilePath}", IssueKind.LoadFile);
-                return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing);
+                return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing, effectiveOptions.RenderOptions?.DiagnosticCulture);
             }
 
             logger.Info("Parsing DSL.", ReportPhase.Parsing);
@@ -126,6 +125,7 @@ public sealed class ReportGenerator
                 dslFilePath,
                 new DslParserOptions
                 {
+                    DiagnosticCulture = effectiveOptions.RenderOptions?.DiagnosticCulture,
                     EnableSchemaValidation = effectiveOptions.EnableSchemaValidation,
                     TreatExpressionSyntaxErrorAsFatal = effectiveOptions.TreatExpressionSyntaxErrorAsFatal,
                 });
@@ -135,12 +135,12 @@ public sealed class ReportGenerator
         catch (IOException ex)
         {
             var issue = CreateFatalIssue(ex.Message, IssueKind.LoadFile);
-            return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing);
+            return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing, effectiveOptions.RenderOptions?.DiagnosticCulture);
         }
         catch (UnauthorizedAccessException ex)
         {
             var issue = CreateFatalIssue(ex.Message, IssueKind.LoadFile);
-            return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing);
+            return CreateFatalResult(issues, logger, issue, ReportPhase.Parsing, effectiveOptions.RenderOptions?.DiagnosticCulture);
         }
         catch (Exception ex)
         {
@@ -158,7 +158,7 @@ public sealed class ReportGenerator
         CancellationToken cancellationToken)
     {
         issues.AddRange(parseResult.Issues);
-        LogIssues(logger, parseResult.Issues, ReportPhase.Parsing);
+        LogIssues(logger, parseResult.Issues, ReportPhase.Parsing, effectiveOptions.RenderOptions?.DiagnosticCulture);
 
         if (parseResult.HasFatal || parseResult.Root is null)
         {
@@ -173,9 +173,11 @@ public sealed class ReportGenerator
             ReportPhase.StyleResolving);
 
         logger.Info("Expanding layout.", ReportPhase.LayoutExpanding);
-        var layoutPlan = _layoutEngine.Expand(parseResult.Root, data);
+        var engine = _layoutEngine is DefaultLayoutEngine builtIn && effectiveOptions.RenderOptions?.DiagnosticCulture is { TwoLetterISOLanguageName: "en" } culture
+            ? builtIn.ForCellDiagnostics(culture) : _layoutEngine;
+        var layoutPlan = engine.Expand(parseResult.Root, data);
         issues.AddRange(layoutPlan.Issues);
-        LogIssues(logger, layoutPlan.Issues, ReportPhase.LayoutExpanding);
+        LogIssues(logger, layoutPlan.Issues, ReportPhase.LayoutExpanding, effectiveOptions.RenderOptions?.DiagnosticCulture);
 
         if (HasFatal(layoutPlan.Issues))
         {
@@ -193,14 +195,14 @@ public sealed class ReportGenerator
         catch (InvalidOperationException ex)
         {
             var kind = ex is NonRectangularFormulaRefException ? IssueKind.FormulaRefSeriesNotRectangular : IssueKind.InvalidAttributeValue;
-            var issue = CreateFatalIssue(ex.Message, kind);
-            return CreateFatalResult(issues, logger, issue, ReportPhase.LayoutExpanding);
+            var issue = CreateFatalIssue(ex.Message, kind, (ex as NonRectangularFormulaRefException)?.EnglishMessage);
+            return CreateFatalResult(issues, logger, issue, ReportPhase.LayoutExpanding, effectiveOptions.RenderOptions?.DiagnosticCulture);
         }
 
         if (worksheetStateIssues.Count > 0)
         {
             issues.AddRange(worksheetStateIssues);
-            LogIssues(logger, worksheetStateIssues, ReportPhase.LayoutExpanding);
+            LogIssues(logger, worksheetStateIssues, ReportPhase.LayoutExpanding, effectiveOptions.RenderOptions?.DiagnosticCulture);
         }
 
         logger.Info("Rendering workbook.", ReportPhase.Rendering);
@@ -217,35 +219,36 @@ public sealed class ReportGenerator
     private static bool HasFatal(IEnumerable<Issue> issues) =>
         issues.Any(issue => issue.Severity == IssueSeverity.Fatal);
 
-    private static void LogIssues(
+    internal static void LogIssues(
         IReportLogger logger,
         IEnumerable<Issue> issues,
-        ReportPhase phase)
+        ReportPhase phase, System.Globalization.CultureInfo? culture)
     {
         foreach (var issue in issues)
         {
-            logger.LogIssue(issue, phase);
+            ReportLogger.NotifyIssue(logger, issue, phase, culture);
         }
     }
 
     private static Issue CreateFatalIssue(
         string message,
-        IssueKind kind = IssueKind.InvalidAttributeValue) =>
+        IssueKind kind = IssueKind.InvalidAttributeValue, string? englishMessage = null) =>
         new()
         {
             Severity = IssueSeverity.Fatal,
             Kind = kind,
             Message = message,
+            EnglishMessage = englishMessage,
         };
 
     private static ReportGeneratorResult CreateFatalResult(
         List<Issue> issues,
         IReportLogger logger,
         Issue issue,
-        ReportPhase phase)
+        ReportPhase phase, System.Globalization.CultureInfo? culture)
     {
         issues.Add(issue);
-        logger.LogIssue(issue, phase);
+        ReportLogger.NotifyIssue(logger, issue, phase, culture);
         return CreateResult(renderResult: null, issues, logger, abortedByFatal: true);
     }
 
