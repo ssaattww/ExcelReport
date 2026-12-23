@@ -78,6 +78,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredElement,
                     Message = "<conditionalFormatting> は <sheetOptions> では定義できません。<sheet> 直下へ移動してください。",
+                    EnglishMessage = "Move <conditionalFormatting> from <sheetOptions> to a direct child of <sheet>.",
                     Span = SourceSpan.CreateSpanAttributes(deprecated),
                 });
             }
@@ -121,6 +122,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<freeze> 要素に at 属性がありません。",
+                    EnglishMessage = "The <freeze> element requires an at attribute.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
                 return;
@@ -166,6 +168,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<groupRows> 要素に at 属性がありません。",
+                    EnglishMessage = "The <groupRows> element requires an at attribute.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
             }
@@ -180,6 +183,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<groupRows> 要素に collapsed 属性がありません。デフォルトで false として扱います。",
+                    EnglishMessage = "The collapsed attribute is missing on <groupRows>; using false.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
                 Collapsed = false;
@@ -193,6 +197,7 @@ namespace ExcelReportLib.DSL.AST
                         Severity = IssueSeverity.Warning,
                         Kind = IssueKind.InvalidAttributeValue,
                         Message = "<groupRows> 要素の collapsed 属性の値が不正です。デフォルトで false として扱います。",
+                        EnglishMessage = "The collapsed attribute is invalid on <groupRows>; using false.",
                         Span = SourceSpan.CreateSpanAttributes(elem),
                     });
                     Collapsed = false;
@@ -244,6 +249,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<groupCols> 要素に at 属性がありません。",
+                    EnglishMessage = "The <groupCols> element requires an at attribute.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
                 return;
@@ -262,6 +268,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<groupCols> 要素に collapsed 属性がありません。デフォルトで false として扱います。",
+                    EnglishMessage = "The collapsed attribute is missing on <groupCols>; using false.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
                 Collapsed = false;
@@ -275,6 +282,7 @@ namespace ExcelReportLib.DSL.AST
                         Severity = IssueSeverity.Warning,
                         Kind = IssueKind.InvalidAttributeValue,
                         Message = "<groupCols> 要素の collapsed 属性の値が不正です。デフォルトで false として扱います。",
+                        EnglishMessage = "The collapsed attribute is invalid on <groupCols>; using false.",
                         Span = SourceSpan.CreateSpanAttributes(elem),
                     });
                     Collapsed = false;
@@ -317,6 +325,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<autoFilter> 要素に at 属性がありません。",
+                    EnglishMessage = "The <autoFilter> element requires an at attribute.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
                 return;
@@ -426,6 +435,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<conditionalFormatting> 要素に at 属性がありません。",
+                    EnglishMessage = "The <conditionalFormatting> element requires an at attribute.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
             }
@@ -476,6 +486,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Warning,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<conditionalFormatting> 要素の {attributeName} 属性値が不正です。既定値を使用します。",
+                EnglishMessage = $"Invalid {attributeName} on <conditionalFormatting>; using the default value.",
                 Span = SourceSpan.CreateSpanAttributes(elem),
             });
             return fallback;
@@ -504,6 +515,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Warning,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<conditionalFormatting> 要素の {attributeName} 属性値が不正です。指定を無視します。",
+                EnglishMessage = $"Invalid {attributeName} on <conditionalFormatting>; ignoring the attribute.",
                 Span = SourceSpan.CreateSpanAttributes(elem),
             });
             return null;
@@ -552,6 +564,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Warning,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<conditionalFormatting> 要素の {attributeName} 属性値が不正です。指定を無視します。",
+                EnglishMessage = $"Invalid {attributeName} on <conditionalFormatting>; ignoring the attribute.",
                 Span = SourceSpan.CreateSpanAttributes(elem),
             });
             return null;
@@ -574,6 +587,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Warning,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<conditionalFormatting> 要素の {attributeName} 属性値が不正です。指定を無視します。",
+                EnglishMessage = $"Invalid {attributeName} on <conditionalFormatting>; ignoring the attribute.",
                 Span = SourceSpan.CreateSpanAttributes(elem),
             });
             return null;

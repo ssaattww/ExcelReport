@@ -20,6 +20,14 @@ public sealed class LayoutEngine : ILayoutEngine
     private const int MaxExcelColumns = 16_384;
 
     private readonly IExpressionEngine _expressionEngine;
+    private readonly System.Globalization.CultureInfo? _cellDiagnosticCulture;
+
+    internal LayoutEngine(IExpressionEngine expressions, System.Globalization.CultureInfo cellDiagnosticCulture) : this(expressions)
+    {
+        _cellDiagnosticCulture = cellDiagnosticCulture;
+    }
+
+    internal LayoutEngine ForCellDiagnostics(System.Globalization.CultureInfo culture) => new(_expressionEngine, culture);
 
     /// <summary>
     /// Initializes a new instance of the layout engine type.
@@ -123,6 +131,7 @@ public sealed class LayoutEngine : ILayoutEngine
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = "sheet 名が空です。",
+                EnglishMessage = "The sheet name is empty.",
                 Span = sheet.Span,
             });
             return;
@@ -135,6 +144,7 @@ public sealed class LayoutEngine : ILayoutEngine
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.DuplicateSheetName,
                 Message = $"Sheet 名が重複しています: {sheetName}",
+                EnglishMessage = $"Duplicate sheet name: {sheetName}",
                 Span = sheet.Span,
             });
         }
@@ -246,7 +256,7 @@ public sealed class LayoutEngine : ILayoutEngine
         var startRow = baseRow + rowOffset;
         var startCol = baseCol + colOffset;
 
-        return node switch
+        var result = node switch
         {
             CellAst cell => ExpandCell(
                 cell,
@@ -297,6 +307,23 @@ public sealed class LayoutEngine : ILayoutEngine
                 issues),
             _ => ExpandResult.Empty,
         };
+
+        var (group, scope) = node switch
+        {
+            GridAst grid => (grid.FormulaRef, grid.FormulaRefScope),
+            RepeatAst repeat => (repeat.FormulaRef, repeat.FormulaRefScope),
+            _ => (null, null),
+        };
+
+        if (!string.IsNullOrWhiteSpace(group))
+        {
+            foreach (var cell in result.Cells)
+            {
+                (cell.GroupFormulaRefs ??= []).Add((group, scope == "local" ? scopePath : null));
+            }
+        }
+
+        return result;
     }
 
     private ExpandResult ExpandCell(
@@ -543,6 +570,7 @@ public sealed class LayoutEngine : ILayoutEngine
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.UndefinedComponent,
                 Message = $"未定義の component 参照: {use.ComponentName}",
+                EnglishMessage = $"Undefined component reference: {use.ComponentName}",
                 Span = use.Span,
             });
             return ExpandResult.Empty;
@@ -603,7 +631,8 @@ public sealed class LayoutEngine : ILayoutEngine
         object? rootData,
         object? dataContext,
         IReadOnlyDictionary<string, object?> vars,
-        IList<Issue> issues)
+        IList<Issue> issues,
+        bool formatForCell = false)
     {
         if (string.IsNullOrWhiteSpace(expression))
         {
@@ -627,7 +656,7 @@ public sealed class LayoutEngine : ILayoutEngine
                 new ExpressionContext(rootData, scopedData, CloneVars(vars)));
 
             AppendIssues(issues, scopedResult.Issues);
-            return scopedResult.Value;
+            return formatForCell ? scopedResult.GetDisplayValue(_cellDiagnosticCulture) : scopedResult.Value;
         }
 
         var result = _expressionEngine.Evaluate(
@@ -635,7 +664,7 @@ public sealed class LayoutEngine : ILayoutEngine
             new ExpressionContext(rootData, dataContext, CloneVars(vars)));
 
         AppendIssues(issues, result.Issues);
-        return result.Value;
+        return formatForCell ? result.GetDisplayValue(_cellDiagnosticCulture) : result.Value;
     }
 
     private RenderedValue EvaluateCellValue(
@@ -660,7 +689,7 @@ public sealed class LayoutEngine : ILayoutEngine
 
         if (LooksLikeExpression(valueRaw))
         {
-            var evaluated = EvaluateExpressionValue(valueRaw, rootData, dataContext, vars, issues);
+            var evaluated = EvaluateExpressionValue(valueRaw, rootData, dataContext, vars, issues, formatForCell: true);
             if (evaluated is string evaluatedText &&
                 evaluatedText.StartsWith("=", StringComparison.Ordinal))
             {
@@ -689,7 +718,7 @@ public sealed class LayoutEngine : ILayoutEngine
     {
         if (LooksLikeExpression(formulaRaw))
         {
-            var evaluated = EvaluateExpressionValue(formulaRaw, rootData, dataContext, vars, issues);
+            var evaluated = EvaluateExpressionValue(formulaRaw, rootData, dataContext, vars, issues, formatForCell: true);
             return NormalizeFormulaText(evaluated?.ToString());
         }
 
@@ -746,6 +775,7 @@ public sealed class LayoutEngine : ILayoutEngine
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"{owner} from はコレクションである必要があります: {expression}",
+                EnglishMessage = $"The from expression for {owner} must return a collection: {expression}",
             });
             return null;
         }
@@ -760,6 +790,7 @@ public sealed class LayoutEngine : ILayoutEngine
             Severity = IssueSeverity.Error,
             Kind = IssueKind.InvalidAttributeValue,
             Message = $"{owner} from はコレクションである必要があります: {expression}",
+            EnglishMessage = $"The from expression for {owner} must return a collection: {expression}",
         });
         return null;
     }
@@ -881,6 +912,7 @@ public sealed class LayoutEngine : ILayoutEngine
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.CoordinateOutOfRange,
                     Message = $"セル配置がシート範囲外です: sheet={sheetName}, r={cell.Row}, c={cell.Col}, rowSpan={cell.RowSpan}, colSpan={cell.ColSpan}",
+                    EnglishMessage = $"Cell placement is outside the sheet bounds: sheet={sheetName}, r={cell.Row}, c={cell.Col}, rowSpan={cell.RowSpan}, colSpan={cell.ColSpan}",
                     Span = null,
                 });
             }
@@ -914,6 +946,7 @@ public sealed class LayoutEngine : ILayoutEngine
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.CoordinateOutOfRange,
                     Message = $"グラフ配置がシートまたは Excel の範囲外です: sheet={sheetName}, r={chart.TopRow}, c={chart.LeftColumn}, width={chart.WidthColumns}, height={chart.HeightRows}",
+                    EnglishMessage = $"Chart placement exceeds the sheet or Excel limits: sheet={sheetName}, r={chart.TopRow}, c={chart.LeftColumn}, width={chart.WidthColumns}, height={chart.HeightRows}",
                     Span = null,
                 });
 
@@ -1687,7 +1720,7 @@ public sealed class LayoutEngine : ILayoutEngine
             cell.FormulaRef,
             cell.FormulaRefScope,
             cell.ScopePath,
-            updatedStylePlan);
+            updatedStylePlan) { GroupFormulaRefs = cell.GroupFormulaRefs };
     }
 
     private static LayoutCell AppendStyleToCell(LayoutCell cell, StylePlan overlayStylePlan)
@@ -1703,7 +1736,7 @@ public sealed class LayoutEngine : ILayoutEngine
             cell.FormulaRef,
             cell.FormulaRefScope,
             cell.ScopePath,
-            updatedStylePlan);
+            updatedStylePlan) { GroupFormulaRefs = cell.GroupFormulaRefs };
     }
 
     /// <summary>

@@ -167,6 +167,8 @@ else
 }
 ```
 
+For English output, set `ReportGeneratorOptions.RenderOptions.DiagnosticCulture` to `CultureInfo.GetCultureInfo("en")`. To print a returned diagnostic in English, use `issue.GetMessage(culture)` instead of `issue.Message`; the latter retains the original text.
+
 ## ExcelTemplate Guide
 
 For `.xlsx`-first authoring, see:

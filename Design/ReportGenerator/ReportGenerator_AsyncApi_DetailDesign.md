@@ -279,6 +279,7 @@ private void CancelButton_Click(object sender, EventArgs e)
 
 - 追跡ロガー: status 更新用（フェーズ、メッセージ、Issue件数）。
 - 外部ロガー: 既存利用者の監査用途を維持。
+- 非同期の外部通知は従来どおり `Log(LogEntry)`。返却ログと外部ログには同じ表示本文と元の `Issue` が入る。本文には描画設定の言語を使い、未指定時は標準の外部 `ReportLogger` の言語設定、どちらもなければ元の文言を使う。
 
 ---
 

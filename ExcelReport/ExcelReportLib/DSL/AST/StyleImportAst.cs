@@ -53,6 +53,7 @@ namespace ExcelReportLib.DSL.AST
                         Kind = IssueKind.UndefinedRequiredAttribute,
                         Severity = IssueSeverity.Error,
                         Message = "StylesImport 要素に href 属性がありません。",
+                        EnglishMessage = "The <styleImport> element requires an href attribute.",
                         Span = Span,
                     });
                 HrefRaw = string.Empty;
@@ -70,6 +71,7 @@ namespace ExcelReportLib.DSL.AST
                         Kind = IssueKind.LoadFile,
                         Severity = IssueSeverity.Info,
                         Message = "DSL ファイルのディレクトリが指定されていないため、カレントディレクトリを使用します。",
+                        EnglishMessage = "No DSL file directory was supplied; using the current directory.",
                         Span = Span,
                     });
             }
@@ -83,6 +85,7 @@ namespace ExcelReportLib.DSL.AST
                         Kind = IssueKind.LoadFile,
                         Severity = IssueSeverity.Error,
                         Message = $"styleImport で指定されたファイルが見つかりません: {PathStr} filePathでDSL Parserを呼び出すことを検討してください",
+                        EnglishMessage = $"The file specified by <styleImport> was not found: {PathStr}. Parse from a file to resolve relative paths against its directory.",
                         Span = Span,
                     });
                 return;
@@ -101,6 +104,7 @@ namespace ExcelReportLib.DSL.AST
                         Severity = IssueSeverity.Fatal,
                         Kind = IssueKind.SchemaViolation,
                         Message = $"styleImport の namespace は '{DslContract.NamespaceUri}' のみサポートします。入力: '{ns.NamespaceName}' ({PathStr})",
+                        EnglishMessage = $"Unsupported namespace '{ns.NamespaceName}' in <styleImport>; expected '{DslContract.NamespaceUri}' ({PathStr}).",
                         Span = SourceSpan.CreateSpanAttributes(doc.Root!),
                     });
                     return;
@@ -113,6 +117,7 @@ namespace ExcelReportLib.DSL.AST
                         Severity = IssueSeverity.Fatal,
                         Kind = IssueKind.SchemaViolation,
                         Message = $"styleImport のルート要素は <{StylesAst.TagName}> である必要があります。入力: <{doc.Root!.Name.LocalName}> ({PathStr})",
+                        EnglishMessage = $"The root of a <styleImport> file must be <{StylesAst.TagName}>; found <{doc.Root!.Name.LocalName}> ({PathStr}).",
                         Span = SourceSpan.CreateSpanAttributes(doc.Root!),
                     });
                     return;

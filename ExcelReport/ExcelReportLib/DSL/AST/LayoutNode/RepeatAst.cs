@@ -18,6 +18,13 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
         /// Gets the target area name.
         /// </summary>
         public string? AreaName { get; init; }
+
+        /// <summary>展開されたセルをまとめる数式参照の系列名。</summary>
+        public string? FormulaRef { get; }
+
+        /// <summary>系列の可視範囲。省略時は global。</summary>
+        public string? FormulaRefScope { get; }
+
         
         /// <summary>
         /// fromの生値
@@ -62,6 +69,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = "<repeat> 要素の name 属性は廃止されました。area 属性を使用してください。",
+                    EnglishMessage = "The name attribute on <repeat> is obsolete; use area instead.",
                     Span = SourceSpan.CreateSpanAttributes(repeatElem),
                 });
             }
@@ -99,6 +107,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<repeat> 要素に正しいdirection 属性がありません。",
+                    EnglishMessage = "The <repeat> element requires a direction of 'down' or 'right'.",
                     Span = SourceSpan.CreateSpanAttributes(repeatElem)
                 });
             }
@@ -115,11 +124,14 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.RepeatChildCountInvalid,
                     Message = "<repeat> 要素は一つのLayout要素(component等)が必要です",
+                    EnglishMessage = "The <repeat> element requires exactly one layout child.",
                     Span = SourceSpan.CreateSpanAttributes(repeatElem)
                 });
             }
             LayoutNodeAst? body = layoutElems?.Select(e => LayoutNodeAst.LayoutNodeAstFactory(e, issues)).FirstOrDefault() ?? null;
             
+            FormulaRef = repeatElem.Attribute("formulaRef")?.Value.Trim();
+            FormulaRefScope = ReadFormulaRefScope(repeatElem, issues);
             AreaName = areaName;
             FromExprRaw = fromExprRaw;
             VarName = varNameStr;
@@ -142,6 +154,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<repeat> 要素の {targetName} は属性と子要素の両方に指定されています。属性値を優先します。",
+                    EnglishMessage = $"The <repeat> element specifies {targetName} as both an attribute and a child; the attribute takes precedence.",
                     Span = SourceSpan.CreateSpanAttributes(owner)
                 });
             }

@@ -171,6 +171,7 @@ ReportGenerator 自体は処理ロジックを持たず、
 - 最終的な Issue セットを ReportResult にまとめる。
 
 ### 2.1.6 監査・ログの管理（Logger 連携）
+- `RenderOptions.DiagnosticCulture` でログ・XLSX 診断の表示言語を指定する。同期生成時の外部ロガーには従来どおり元の `Issue` を `LogIssue` で通知する。
 - BookId を生成または引き継ぐ。  
 - 各モジュールで発生した Issue や進捗ログを Logger に転送する。  
 - 監査ログ（AuditLog）は最終的に Renderer に渡され、Excel 内の `_Audit` シートへ出力される。

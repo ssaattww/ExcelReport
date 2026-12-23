@@ -13,13 +13,12 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
-  publish:
+  package:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: read
-    env:
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      contents: read
+    outputs:
+      package_version: ${{ steps.version.outputs.package_version }}
 
     steps:
       - name: Checkout
@@ -34,12 +33,14 @@ jobs:
 
       - name: Resolve package version
         id: version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
         shell: bash
         run: |
           version_prefix=$(grep -oPm1 '(?<=<VersionPrefix>)[^<]+' ExcelReport/ExcelReportLib/ExcelReportLib.csproj || echo "0.1.0")
 
-          if [[ "${{ github.event_name }}" == "release" ]]; then
-            tag_name="${{ github.event.release.tag_name }}"
+          if [[ "$GITHUB_EVENT_NAME" == "release" ]]; then
+            tag_name="$RELEASE_TAG"
             is_prerelease="${{ github.event.release.prerelease }}"
             base_version="${tag_name}"
 
@@ -56,7 +57,7 @@ jobs:
               fi
               package_version="$base_version"
             fi
-          elif [[ "${{ github.event_name }}" == "push" && "${{ github.ref_name }}" == "master" ]]; then
+          elif [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF_NAME" == "master" ]]; then
             latest_stable_tag=$(git tag --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1)
             if [[ -n "$latest_stable_tag" ]]; then
               base_version="${latest_stable_tag}"
@@ -97,36 +98,85 @@ jobs:
         run: dotnet build ExcelReport/ExcelReportLib/ExcelReportLib.csproj --configuration Release --no-restore
 
       - name: Pack
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
         run: |
           dotnet pack ExcelReport/ExcelReportLib/ExcelReportLib.csproj \
             --configuration Release \
             --no-build \
             --output ./artifacts \
             -p:ContinuousIntegrationBuild=true \
-            -p:PackageVersion=${{ steps.version.outputs.package_version }}
+            -p:PackageVersion="$PACKAGE_VERSION"
 
-      - name: Validate NuGet API key
-        if: ${{ env.NUGET_API_KEY == '' }}
-        run: |
-          echo "NUGET_API_KEY secret is not set."
-          exit 1
+      - name: Save packed package
+        uses: actions/upload-artifact@v4
+        with:
+          name: excelreport-package
+          path: artifacts/ExcelReportLib.*.nupkg
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    environment: nuget-publish
+    permissions:
+      id-token: write
+    steps:
+      - name: Download packed package
+        uses: actions/download-artifact@v4
+        with:
+          name: excelreport-package
+          path: artifacts
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Log in to NuGet.org
+        id: nuget
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841
+        with:
+          user: devo6
 
       - name: Publish to NuGet.org
-        if: ${{ env.NUGET_API_KEY != '' }}
+        shell: bash
+        env:
+          NUGET_API_KEY: ${{ steps.nuget.outputs.NUGET_API_KEY }}
         run: |
-          dotnet nuget push "./artifacts/*.nupkg" \
-            --api-key "${{ env.NUGET_API_KEY }}" \
+          if [[ -z "$NUGET_API_KEY" ]]; then
+            echo "NuGet Trusted Publishing did not return a temporary key."
+            exit 1
+          fi
+          shopt -s nullglob
+          packages=(./artifacts/ExcelReportLib.*.nupkg)
+          if (( ${#packages[@]} != 1 )); then
+            echo "Expected exactly one packed ExcelReportLib package."
+            exit 1
+          fi
+          dotnet nuget push "${packages[0]}" \
+            --api-key "$NUGET_API_KEY" \
             --source "https://api.nuget.org/v3/index.json" \
             --skip-duplicate
+
+  github-prerelease:
+    if: ${{ github.event_name == 'push' && github.ref_name == 'master' }}
+    needs: [package, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
       - name: Create GitHub Pre-release
-        if: ${{ github.event_name == 'push' && github.ref_name == 'master' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          PACKAGE_VERSION: ${{ needs.package.outputs.package_version }}
         shell: bash
         run: |
           repo="${{ github.repository }}"
           sha="${{ github.sha }}"
-          tag="${{ steps.version.outputs.package_version }}"
+          tag="$PACKAGE_VERSION"
           if gh release view "$tag" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             echo "GitHub pre-release already exists: $tag"
             exit 0

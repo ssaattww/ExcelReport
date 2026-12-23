@@ -1,9 +1,16 @@
 # Phases Status
 
-Last Updated: 2026-04-16
+Last Updated: 2026-12-23
 
 ## Overall Progress
+- 2026-12-23: issue #60 は実装・ローカル検証段階。通常レビュー必須0。公式CIと正式独立レビューは別工程。[実装・試験記録](../reports/issue60-diagnostic-culture.md)。 [通常レビュー](../reports/issue60-normal-review.md)。
+- 2026-12-23 issue #36: 独立指摘3件の修正に対する通常差分確認GO（必須0件、N36-01解消維持）。全299件の分割結果を照合。公式CIと正式独立解消確認は未実施。 [通常レビュー](../reports/issue36-normal-review.md)
 
+- 2026-12-23 issue #36: Draft #66 の独立レビューで指摘された系列終点・条件付き書式の親スコープ・チャート試験の3点を修正。修正後の独立再レビューは未実施。 [実装報告](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)
+
+- 2026-12-23 issue #36: 通常再レビューで N36-01 の解消、必須指摘0件を確認。製品とテスト用 XSD の同期漏れは3ケースの回帰テストで検出できるようにしたため、別の汎用スキル変更は追加しない。公式PR CI・正式独立レビューはこれから。 [通常レビュー](../reports/issue36-normal-review.md)
+
+- 2026-12-23: #36 は矩形の仕様・実装・ローカル検証を完了。疎な範囲の互換性と移行方法を記録し、通常レビュー指摘の XSD 同期も確認。独立レビュー前。 [実装報告](../reports/issue36-formula-ref-rectangle-implementation-2026-12-23.md)
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応を完了。`__sheet_meta/__workbook_meta` shape 抽出、Workbook階層XMLパース/検証、`sheet@from/var` 出力、converter/E2E検証を実装し、sub-agent review（`gpt-5.3-codex` / high）round2で `No findings` を確認（`reports/issue61-review-round1.md`, `reports/issue61-review-round2.md`）
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応の実装準備として、必要作業を 3 フェーズ（抽出/検証、契約/出力、統合検証）へ再分解し `tasks-status` と同期
 - 2026-04-16: issue #61 ExcelTemplateのsheet repeat定義対応の設計をユーザー指摘に追従し、`__sheet_meta` で参照する shape 名を `__workbook_meta` に固定。Workbook階層XMLを1 shapeへ集約する運用に修正

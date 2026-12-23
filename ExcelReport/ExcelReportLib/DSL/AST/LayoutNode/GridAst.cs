@@ -33,6 +33,13 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
         /// Gets the target area name.
         /// </summary>
         public string? AreaName { get; init; }
+
+        /// <summary>展開されたセルをまとめる数式参照の系列名。</summary>
+        public string? FormulaRef { get; }
+
+        /// <summary>系列の可視範囲。省略時は global。</summary>
+        public string? FormulaRefScope { get; }
+
         /// <summary>
         /// Gets conditional formatting rules defined under grid.
         /// </summary>
@@ -60,12 +67,15 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.InvalidAttributeValue,
                         Message = "<grid> 要素の name 属性は廃止されました。area 属性を使用してください。",
+                        EnglishMessage = "The name attribute on <grid> is obsolete; use area instead.",
                         Span = SourceSpan.CreateSpanAttributes(elem),
                     });
             }
 
             Rows = ParseOptionalNonNegativeIntAttribute(elem, "rows", issues);
             Cols = ParseOptionalNonNegativeIntAttribute(elem, "cols", issues);
+            FormulaRef = elem.Attribute("formulaRef")?.Value.Trim();
+            FormulaRefScope = ReadFormulaRefScope(elem, issues);
             AreaName = string.IsNullOrWhiteSpace(areaAttr?.Value)
                 ? null
                 : areaAttr.Value.Trim();
@@ -92,6 +102,7 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<grid> 要素の {attrName} 属性が不正です。0 以上の整数を指定してください。",
+                    EnglishMessage = $"Invalid {attrName} on <grid>; expected a nonnegative 32-bit integer.",
                     Span = SourceSpan.CreateSpanAttributes(elem),
                 });
 

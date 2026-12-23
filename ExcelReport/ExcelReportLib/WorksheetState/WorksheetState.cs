@@ -125,6 +125,11 @@ public sealed class MergedCellRange
 /// </summary>
 public sealed class NamedAreaState
 {
+    // Only generated Name/NameEnd anchors point back to a series. Explicit named areas stay independent.
+    internal NamedAreaState? FormulaSeriesArea { get; init; }
+    internal string? GapDiagnostic { get; init; }
+    internal string? EnglishGapDiagnostic { get; init; }
+
     /// <summary>
     /// Initializes a new instance of the named area state type.
     /// </summary>

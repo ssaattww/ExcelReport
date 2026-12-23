@@ -34,7 +34,7 @@ DslParser は、ExcelReport DSL の XML 定義を入力として受け取り、�
    - 定義・参照の整合性
    - repeat ノード制約
    - sheetOptions の参照妥当性
-   - 静的レイアウトの制約（行列上限、formulaRef 系列の形状など）
+   - 静的レイアウトの制約。繰り返し回数に依存する formulaRef の形状は展開後に確認する
 6. 検証結果を `Issue` として収集
 
 出力は、後続モジュール（LayoutEngine）で利用される `WorkbookAst` と、検証結果 `Issue` 一覧である。
@@ -408,6 +408,8 @@ public abstract class LayoutNodeAst
 
 ### 4.8 GridAst（XSD: `<grid>`）
 
+`@formulaRef` と `@formulaRefScope` は、展開後のグループに付ける系列名とその可視範囲として保持する。
+
 ```csharp
 public sealed class GridAst : LayoutNodeAst
 {
@@ -491,6 +493,8 @@ public sealed class UseAst : LayoutNodeAst
 | `@from` / `<from>` | `FromExprRaw`        |
 | `@var` / `<var>`   | `VarName`            |
 | `@direction`       | `Direction`          |
+| `@formulaRef`      | `FormulaRef`         |
+| `@formulaRefScope` | `FormulaRefScope`    |
 | Placement 属性群   | `Placement`          |
 | `<styleRef>`       | `Styles`             |
 | 子要素（単一）     | `Body`               |
@@ -734,7 +738,8 @@ private bool? TryParseBool(string? raw)
    - `SheetOptionsTargetNotFound`:
      - `FreezeAst.At`, `GroupRowsAst.At`, `GroupColsAst.At`, `AutoFilterAst.At` が sheet 内の `INamedAreaTarget.AreaName` として存在しない場合に発行
    - `FormulaRefSeriesNot1DContinuous`:
-     - formulaRef によるセル系列が「縦一列」または「横一行」で連続していない場合に発行
+     - チャートの系列が「縦一列」または「横一行」の連続範囲でない場合の診断（展開後）。
+   - `FormulaRefSeriesNotRectangular`: 数式または条件付き書式が穴のある系列を一つの矩形として要求した場合の診断（展開後）。
    - `CoordinateOutOfRange`:
      - Excel のサポート行列数を超える座標に到達する可能性がある場合に発行
    - `StyleScopeViolation`:
@@ -793,7 +798,7 @@ DslParser はこれらを評価せず、**文字列として AST に保持**す�
 - sheetOptions.at の参照先不明
   - at で指定した name を持つ use/repeat が存在しない → `SheetOptionsTargetNotFound`
 - formulaRef 系列不正
-  - 非 1 次元（2D）や非連続な系列 → `FormulaRefSeriesNot1DContinuous`
+  - 一般の数式は穴のない二次元矩形を許可。穴のある範囲指定 → `FormulaRefSeriesNotRectangular`。チャートの非一次元・非連続系列 → `FormulaRefSeriesNot1DContinuous`。
 - Excel 行列上限超過
   - rows/cols および Placement を組み合わせた結果、Excel の最大行・列を超えるケース → `CoordinateOutOfRange`
 

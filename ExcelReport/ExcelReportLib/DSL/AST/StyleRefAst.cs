@@ -50,6 +50,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "スタイル参照の名前が指定されていません。",
+                    EnglishMessage = "The style reference requires a name.",
                     Span = SourceSpan.CreateSpanAttributes(styleRefElem),
                 });
                 return;

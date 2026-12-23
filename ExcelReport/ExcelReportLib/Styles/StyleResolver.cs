@@ -86,6 +86,7 @@ public sealed class StyleResolver : IStyleResolver
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.UndefinedStyle,
                 Message = $"未定義の style 参照: {styleName}",
+                EnglishMessage = $"Undefined style reference: {styleName}",
                 Span = span,
             });
             return null;
@@ -389,6 +390,7 @@ public sealed class StyleResolver : IStyleResolver
                     Kind = IssueKind.StyleScopeViolation,
                     Message =
                         $"style '{sourceName}' は {DescribeTarget(target)} コンテキストと scope が一致しません。border は無視され、その他のプロパティは維持されます。",
+                    EnglishMessage = $"The scope of style '{sourceName}' does not match the {DescribeTarget(target)} context. Its border is ignored; other properties are retained.",
                     Span = span,
                 });
             }
@@ -410,6 +412,7 @@ public sealed class StyleResolver : IStyleResolver
                     Kind = IssueKind.StyleScopeViolation,
                     Message =
                         $"style '{sourceName}' の outer/all border は cell コンテキストでは無視されます。",
+                    EnglishMessage = $"The outer/all border of style '{sourceName}' is ignored in a cell context.",
                     Span = span,
                 });
             }
