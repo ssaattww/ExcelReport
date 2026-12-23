@@ -876,20 +876,18 @@ public sealed class ExpressionEngine : IExpressionEngine, IExpressionEvaluator
             var diagnostics = script.Compile();
             var errors = diagnostics
                 .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
-                .Select(static diagnostic => diagnostic.ToString())
                 .ToArray();
 
             if (errors.Length > 0)
             {
-                return CompiledExpression.FailureCompilation(string.Join(Environment.NewLine, errors));
+                return FormatCompilationFailure(errors);
             }
 
             return CompiledExpression.Success(script.CreateDelegate());
         }
         catch (CompilationErrorException ex)
         {
-            var message = string.Join(Environment.NewLine, ex.Diagnostics.Select(static diagnostic => diagnostic.ToString()));
-            return CompiledExpression.FailureCompilation(message);
+            return FormatCompilationFailure(ex.Diagnostics);
         }
         catch (Exception ex)
         {
@@ -897,6 +895,13 @@ public sealed class ExpressionEngine : IExpressionEngine, IExpressionEvaluator
         }
     }
 
+
+    private static CompiledExpression FormatCompilationFailure(IEnumerable<Diagnostic> diagnostics)
+    {
+        var descriptions = diagnostics.Select(d => (Original: d.ToString(), English: ((IFormattable)d).ToString(null, CultureInfo.InvariantCulture))).ToArray();
+        return CompiledExpression.FailureCompilation(string.Join(Environment.NewLine, descriptions.Select(d => d.Original)),
+            string.Join(Environment.NewLine, descriptions.Select(d => d.English)));
+    }
 
     private static string RewriteDynamicLinqExpression(string expression)
     {
@@ -1008,6 +1013,7 @@ public sealed class ExpressionEngine : IExpressionEngine, IExpressionEvaluator
             Severity = issue.Severity,
             Kind = issue.Kind,
             Message = issue.Message,
+            EnglishMessage = issue.EnglishMessage,
             Span = issue.Span,
         };
 
@@ -1091,7 +1097,7 @@ public sealed class ExpressionEngine : IExpressionEngine, IExpressionEvaluator
         public static CompiledExpression Success(ScriptRunner<object?> runner) =>
             new(runner, null);
 
-        public static CompiledExpression FailureCompilation(string message) =>
+        public static CompiledExpression FailureCompilation(string message, string? english = null) =>
             new(
                 null,
                 new Issue
@@ -1099,6 +1105,7 @@ public sealed class ExpressionEngine : IExpressionEngine, IExpressionEvaluator
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.ExpressionSyntaxError,
                     Message = message,
+                    EnglishMessage = english,
                 });
     }
 }

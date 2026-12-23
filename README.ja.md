@@ -166,6 +166,8 @@ else
 }
 ```
 
+ログと XLSX の診断を英語で表示するには、`ReportGeneratorOptions.RenderOptions.DiagnosticCulture` に `CultureInfo.GetCultureInfo("en")` を指定します。上の例で返却診断も英語表示する場合は、元の文言を保持する `issue.Message` の代わりに `issue.GetMessage(culture)` を使います。
+
 ## チャート例（formulaRef 参照）
 
 ```xml

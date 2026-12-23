@@ -46,6 +46,22 @@ public sealed class ExcelTemplateConverter
         ExcelTemplateConvertOptions? options)
     {
         var effectiveOptions = options ?? new ExcelTemplateConvertOptions();
+        var previous = System.Globalization.CultureInfo.CurrentUICulture;
+        if (effectiveOptions.DiagnosticCulture is not { TwoLetterISOLanguageName: "en" } requested || previous.Equals(requested))
+            return ConvertCore(xlsxPath, emitter, effectiveOptions);
+        try
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = requested;
+            return ConvertCore(xlsxPath, emitter, effectiveOptions);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentUICulture = previous;
+        }
+    }
+
+    private ExcelTemplateConversionResult ConvertCore(string xlsxPath, Func<Model.ExcelTemplateOutputContract, string> emitter, ExcelTemplateConvertOptions effectiveOptions)
+    {
         var issues = new List<Issue>();
 
         if (string.IsNullOrWhiteSpace(xlsxPath))
@@ -70,7 +86,7 @@ public sealed class ExcelTemplateConverter
 
             var parseResult = DslParser.ParseFromText(
                 text,
-                new DslParserOptions { EnableSchemaValidation = effectiveOptions.EnableSchemaValidation });
+                new DslParserOptions { EnableSchemaValidation = effectiveOptions.EnableSchemaValidation, DiagnosticCulture = effectiveOptions.DiagnosticCulture });
             issues.AddRange(parseResult.Issues);
 
             return new ExcelTemplateConversionResult(text, issues);

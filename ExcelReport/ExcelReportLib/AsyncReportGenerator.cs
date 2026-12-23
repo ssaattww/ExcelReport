@@ -158,6 +158,7 @@ public sealed class AsyncReportGenerator
 
         var trackingLogger = new TrackingReportLogger(
             options?.Logger,
+            options?.RenderOptions?.DiagnosticCulture,
             entry => UpdateStatusByLog(record, entry));
         var effectiveOptions = CloneOptions(
             options,
@@ -231,6 +232,7 @@ public sealed class AsyncReportGenerator
 
         return new RenderOptions
         {
+            DiagnosticCulture = source?.DiagnosticCulture,
             TemplateName = source?.TemplateName,
             DataSource = source?.DataSource,
             GeneratedAt = source?.GeneratedAt,
@@ -622,11 +624,13 @@ public sealed class AsyncReportGenerator
     {
         private readonly ReportLogger _inner = new();
         private readonly IReportLogger? _forward;
+        private readonly System.Globalization.CultureInfo? _diagnosticCulture;
         private readonly Action<LogEntry> _onLog;
 
-        public TrackingReportLogger(IReportLogger? forward, Action<LogEntry> onLog)
+        public TrackingReportLogger(IReportLogger? forward, System.Globalization.CultureInfo? diagnosticCulture, Action<LogEntry> onLog)
         {
             _forward = forward;
+            _diagnosticCulture = diagnosticCulture ?? (forward as ReportLogger)?.DiagnosticCulture;
             _onLog = onLog ?? throw new ArgumentNullException(nameof(onLog));
         }
 
@@ -674,7 +678,7 @@ public sealed class AsyncReportGenerator
         {
             ArgumentNullException.ThrowIfNull(issue);
 
-            Log(Map(issue.Severity), issue.Message, phase, issue);
+            Log(ReportLogger.Map(issue.Severity), ReportLogger.FormatIssue(issue, _diagnosticCulture), phase, issue);
         }
 
         public IReadOnlyList<LogEntry> GetEntries() => _inner.GetEntries();
@@ -689,13 +693,5 @@ public sealed class AsyncReportGenerator
             _forward?.Clear();
         }
 
-        private static LogLevel Map(IssueSeverity severity) =>
-            severity switch
-            {
-                IssueSeverity.Fatal => LogLevel.Error,
-                IssueSeverity.Error => LogLevel.Error,
-                IssueSeverity.Warning => LogLevel.Warning,
-                _ => LogLevel.Info,
-            };
     }
 }

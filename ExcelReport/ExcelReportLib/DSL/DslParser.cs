@@ -26,6 +26,7 @@ namespace ExcelReportLib.DSL
                 ? new DslParserOptions { RootFilePath = filePath }
                 : new DslParserOptions
                 {
+                    DiagnosticCulture = parseOptions.DiagnosticCulture,
                     EnableSchemaValidation = parseOptions.EnableSchemaValidation,
                     TreatExpressionSyntaxErrorAsFatal = parseOptions.TreatExpressionSyntaxErrorAsFatal,
                     RootFilePath = parseOptions.RootFilePath ?? filePath,
@@ -56,38 +57,33 @@ namespace ExcelReportLib.DSL
         /// <returns>The resulting dsl parse result.</returns>
         public static DslParseResult ParseFromStream(Stream xmlStream, DslParserOptions? options = null)
         {
-            options ??= new DslParserOptions();
-            var issues = new List<Issue>();
+            return ParseWithDiagnosticCulture(xmlStream, options ?? new DslParserOptions());
+        }
 
-            XDocument? doc;
+        private static DslParseResult ParseWithDiagnosticCulture(Stream stream, DslParserOptions options)
+        {
+            var previous = System.Globalization.CultureInfo.CurrentUICulture;
+            if (options.DiagnosticCulture is not { TwoLetterISOLanguageName: "en" } requested || previous.Equals(requested))
+                return ParseCore(stream, options);
+
             try
             {
-                doc = XDocument.Load(xmlStream, LoadOptions.SetLineInfo);
+                System.Globalization.CultureInfo.CurrentUICulture = requested;
+                return ParseCore(stream, options);
             }
-            catch (XmlException ex)
+            finally
             {
-                issues.Add(new Issue
-                {
-                    Severity = IssueSeverity.Fatal,
-                    Kind = IssueKind.XmlMalformed,
-                    Message = ex.Message,
-                });
-                return new DslParseResult { Root = null, Issues = issues };
+                System.Globalization.CultureInfo.CurrentUICulture = previous;
             }
+        }
 
-            if (!ValidateRootNamespace(doc, issues))
-            {
-                return new DslParseResult { Root = null, Issues = issues };
-            }
+        private static DslParseResult ParseCore(Stream xmlStream, DslParserOptions options)
+        {
+            var issues = new List<Issue>();
 
-            if (options.EnableSchemaValidation)
-            {
-                ValidateWithSchema(doc, issues);
-                if (issues.Any(i => i.Severity == IssueSeverity.Fatal))
-                {
-                    return new DslParseResult { Root = null, Issues = issues };
-                }
-            }
+            var doc = ReadXmlInputCore(xmlStream, options, issues);
+            if (doc is null)
+                return new DslParseResult { Root = null, Issues = issues };
 
             var root = options.RootFilePath is not null
                 ? new WorkbookAst(doc.Root!, issues, options.RootFilePath)
@@ -200,15 +196,51 @@ namespace ExcelReportLib.DSL
             }
         }
 
+        private static XDocument? ReadXmlInputCore(Stream xmlStream, DslParserOptions options, List<Issue> issues)
+        {
+            XDocument? doc;
+            try
+            {
+                doc = XDocument.Load(xmlStream, LoadOptions.SetLineInfo);
+            }
+            catch (XmlException ex)
+            {
+                issues.Add(new Issue
+                {
+                    Severity = IssueSeverity.Fatal,
+                    Kind = IssueKind.XmlMalformed,
+                    Message = ex.Message,
+                });
+                return null;
+            }
+
+            if (!ValidateRootNamespace(doc, issues))
+            {
+                return null;
+            }
+
+            if (options.EnableSchemaValidation)
+            {
+                ValidateWithSchema(doc, issues);
+                if (issues.Any(i => i.Severity == IssueSeverity.Fatal))
+                {
+                    return null;
+                }
+            }
+
+            return doc;
+        }
+
         private static void ValidateWithSchema(XDocument doc, List<Issue> issues)
         {
-            if (!TryCreateSchemaSet(out var schemaSet, out var errorMessage))
+            if (!TryCreateSchemaSet(out var schemaSet, out var errorMessage, out var englishErrorMessage))
             {
                 issues.Add(new Issue
                 {
                     Severity = IssueSeverity.Fatal,
                     Kind = IssueKind.SchemaViolation,
                     Message = errorMessage,
+                    EnglishMessage = englishErrorMessage,
                 });
                 return;
             }
@@ -302,6 +334,7 @@ namespace ExcelReportLib.DSL
                                 Severity = IssueSeverity.Error,
                                 Kind = IssueKind.DuplicateStyleName,
                                 Message = $"Style 名が重複しています: {style.Name}",
+                                EnglishMessage = $"Duplicate style name: {style.Name}",
                                 Span = style.Span,
                             });
                         }
@@ -363,6 +396,7 @@ namespace ExcelReportLib.DSL
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.DuplicateComponentName,
                         Message = $"Component 名が重複しています: {component.Name}",
+                        EnglishMessage = $"Duplicate component name: {component.Name}",
                         Span = component.Span,
                     });
                 }
@@ -466,6 +500,7 @@ namespace ExcelReportLib.DSL
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.DuplicateSheetName,
                         Message = $"Sheet 名が重複しています: {sheet.Name}",
+                        EnglishMessage = $"Duplicate sheet name: {sheet.Name}",
                         Span = sheet.Span,
                     });
                 }
@@ -525,6 +560,7 @@ namespace ExcelReportLib.DSL
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedStyle,
                     Message = $"未定義の style 参照: {styleName}",
+                    EnglishMessage = $"Undefined style reference: {styleName}",
                     Span = span,
                 });
                 return;
@@ -541,6 +577,7 @@ namespace ExcelReportLib.DSL
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.StyleScopeViolation,
                     Message = $"style '{styleName}' は {(requiresCellScope ? "cell" : "grid")} コンテキストでは使用できません。",
+                    EnglishMessage = $"Style '{styleName}' cannot be used in a {(requiresCellScope ? "cell" : "grid")} context.",
                     Span = span,
                 });
             }
@@ -565,6 +602,7 @@ namespace ExcelReportLib.DSL
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.UndefinedComponent,
                         Message = $"未定義の component 参照: {use.ComponentName}",
+                        EnglishMessage = $"Undefined component reference: {use.ComponentName}",
                         Span = use.Span,
                     });
                 }
@@ -582,6 +620,7 @@ namespace ExcelReportLib.DSL
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.InvalidAttributeValue,
                         Message = "<cell> 要素で value 属性と formula 属性は同時に指定できません。",
+                        EnglishMessage = "A <cell> cannot specify both value and formula.",
                         Span = cell.Span,
                     });
                 }
@@ -603,6 +642,7 @@ namespace ExcelReportLib.DSL
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<use> 要素の styleOverflow には 'none' または 'edge' を指定してください。'{use.StyleOverflow}' は無効です。",
+                    EnglishMessage = $"Invalid styleOverflow on <use>: '{use.StyleOverflow}'. Expected 'none' or 'edge'.",
                     Span = use.Span,
                 });
             }
@@ -620,6 +660,7 @@ namespace ExcelReportLib.DSL
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.UndefinedRequiredAttribute,
                         Message = "<repeat> 要素に from 指定がありません。",
+                        EnglishMessage = "The <repeat> element requires a from expression.",
                         Span = repeat.Span,
                     });
                 }
@@ -636,6 +677,7 @@ namespace ExcelReportLib.DSL
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.UndefinedRequiredAttribute,
                         Message = "<sheet> 要素で var 指定を行う場合は from 指定が必要です。",
+                        EnglishMessage = "A <sheet> with var must also specify from.",
                         Span = sheet.Span,
                     });
                 }
@@ -702,6 +744,7 @@ namespace ExcelReportLib.DSL
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.SheetOptionsTargetNotFound,
                     Message = $"{ownerElement} の at 属性が参照する対象が見つかりません: {targetName}",
+                    EnglishMessage = $"No target named '{targetName}' was found for the at attribute of {ownerElement}.",
                     Span = span,
                 });
             }
@@ -752,6 +795,7 @@ namespace ExcelReportLib.DSL
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.CoordinateOutOfRange,
                     Message = $"chart の配置がシートまたは Excel の上限を超えています: r={chart.Row}, c={chart.Column}, width={chart.Width}, height={chart.Height}",
+                    EnglishMessage = $"The chart extends beyond the sheet or Excel limits: r={chart.Row}, c={chart.Column}, width={chart.Width}, height={chart.Height}",
                     Span = chart.Span,
                 });
             }
@@ -793,6 +837,7 @@ namespace ExcelReportLib.DSL
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.CoordinateOutOfRange,
                         Message = $"レイアウト要素の配置がシートまたは Excel の上限を超えています: r={absoluteRow.Value}, c={absoluteCol.Value}",
+                        EnglishMessage = $"The layout element extends beyond the sheet or Excel limits: r={absoluteRow.Value}, c={absoluteCol.Value}",
                         Span = node.Span,
                     });
                 }
@@ -819,16 +864,18 @@ namespace ExcelReportLib.DSL
             }
         }
 
-        private static bool TryCreateSchemaSet(out XmlSchemaSet schemaSet, out string errorMessage)
+        private static bool TryCreateSchemaSet(out XmlSchemaSet schemaSet, out string errorMessage, out string? englishErrorMessage)
         {
             schemaSet = new XmlSchemaSet();
             errorMessage = string.Empty;
+            englishErrorMessage = null;
 
             try
             {
                 using var schemaStream = OpenSchemaStream();
                 if (schemaStream == null)
                 {
+                    englishErrorMessage = $"The DSL schema was not found: {DslContract.SchemaRelativePath}";
                     errorMessage = $"XSD が見つかりません: {DslContract.SchemaRelativePath}";
                     return false;
                 }
@@ -840,6 +887,7 @@ namespace ExcelReportLib.DSL
             }
             catch (Exception ex) when (ex is XmlException or XmlSchemaException or InvalidOperationException)
             {
+                englishErrorMessage = $"Could not load the DSL schema: {ex.Message}";
                 errorMessage = $"XSD の読み込みに失敗しました: {ex.Message}";
                 return false;
             }
@@ -906,6 +954,7 @@ namespace ExcelReportLib.DSL
                     Severity = IssueSeverity.Fatal,
                     Kind = IssueKind.XmlMalformed,
                     Message = "DSL のルート要素が存在しません。",
+                    EnglishMessage = "The DSL document has no root element.",
                 });
                 return false;
             }
@@ -917,6 +966,7 @@ namespace ExcelReportLib.DSL
                     Severity = IssueSeverity.Fatal,
                     Kind = IssueKind.SchemaViolation,
                     Message = $"DSL ルート要素は '{RootElementName}' である必要があります。入力: '{root.Name.LocalName}'。",
+                    EnglishMessage = $"The DSL root element must be '{RootElementName}'; found '{root.Name.LocalName}'.",
                     Span = SourceSpan.CreateSpanAttributes(root),
                 });
                 return false;
@@ -933,6 +983,7 @@ namespace ExcelReportLib.DSL
                 Severity = IssueSeverity.Fatal,
                 Kind = IssueKind.SchemaViolation,
                 Message = $"DSL namespace は '{DslContract.NamespaceUri}' のみサポートします。入力: '{namespaceUri}'。",
+                EnglishMessage = $"Unsupported DSL namespace '{namespaceUri}'; expected '{DslContract.NamespaceUri}'.",
                 Span = SourceSpan.CreateSpanAttributes(root),
             });
             return false;
@@ -970,6 +1021,9 @@ namespace ExcelReportLib.DSL
     /// </summary>
     public sealed class DslParserOptions
     {
+        /// <summary>XML読み込みとXSD検証の診断言語。英語指定以外は従来どおり処理します。</summary>
+        public System.Globalization.CultureInfo? DiagnosticCulture { get; init; }
+
         /// <summary>XML スキーマ検証を有効化するか。</summary>
         public bool EnableSchemaValidation { get; init; } = true;
 
@@ -1140,6 +1194,13 @@ namespace ExcelReportLib.DSL
         /// Gets or sets the message.
         /// </summary>
         public string Message { get; init; } = string.Empty;
+        internal string? EnglishMessage { get; init; }
+        /// <summary>Formats this diagnostic in the requested UI language, falling back to its original message.</summary>
+        public string GetMessage(System.Globalization.CultureInfo culture)
+        {
+            ArgumentNullException.ThrowIfNull(culture);
+            return culture.TwoLetterISOLanguageName == "en" && EnglishMessage is not null ? EnglishMessage : Message;
+        }
         /// <summary>
         /// Gets or sets the span.
         /// </summary>

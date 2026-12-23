@@ -90,6 +90,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.UndefinedRequiredAttribute,
                     Message = "<sheet> 要素に name 属性がありません。",
+                    EnglishMessage = "The <sheet> element requires a name attribute.",
                     Span = SourceSpan.CreateSpanAttributes(sheetElem),
                 });
             }
@@ -100,6 +101,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Error,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = "<sheet> 要素の name 属性が空です。",
+                    EnglishMessage = "The name attribute on <sheet> cannot be blank.",
                     Span = SourceSpan.CreateSpanAttributes(sheetElem),
                 });
             }
@@ -171,6 +173,7 @@ namespace ExcelReportLib.DSL.AST
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"<sheet> 要素の {targetName} は属性と子要素の両方に指定されています。属性値を優先します。",
+                    EnglishMessage = $"The <sheet> element specifies {targetName} as both an attribute and a child; the attribute takes precedence.",
                     Span = SourceSpan.CreateSpanAttributes(owner),
                 });
             }
@@ -201,6 +204,7 @@ namespace ExcelReportLib.DSL.AST
                 Severity = IssueSeverity.Error,
                 Kind = IssueKind.InvalidAttributeValue,
                 Message = $"<sheet> 要素の {attrName} 属性が不正です。0 以上の整数を指定してください。",
+                EnglishMessage = $"Invalid {attrName} on <sheet>; expected a nonnegative 32-bit integer.",
                 Span = SourceSpan.CreateSpanAttributes(elem),
             });
 

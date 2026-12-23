@@ -163,6 +163,7 @@ namespace ExcelReportLib.DSL.AST
                         Severity = IssueSeverity.Error,
                         Kind = IssueKind.InvalidAttributeValue,
                         Message = $"<{ownerTag}> 要素内で配置が重複しています: {DescribePlacement(node.Placement)}",
+                        EnglishMessage = $"Overlapping placement in <{ownerTag}>: {DescribePlacement(node.Placement)}",
                         Span = node.Span,
                     });
                     continue;

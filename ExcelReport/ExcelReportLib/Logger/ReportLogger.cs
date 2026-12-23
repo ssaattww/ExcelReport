@@ -1,3 +1,4 @@
+using System.Globalization;
 using ExcelReportLib.DSL;
 
 namespace ExcelReportLib.Logger;
@@ -7,6 +8,8 @@ namespace ExcelReportLib.Logger;
 /// </summary>
 public sealed class ReportLogger : IReportLogger
 {
+    /// <summary>Sets the diagnostic output language; the original message is preserved when unset.</summary>
+    public System.Globalization.CultureInfo? DiagnosticCulture { get; init; }
     private readonly List<LogEntry> _entries = new();
     private readonly object _gate = new();
 
@@ -79,7 +82,7 @@ public sealed class ReportLogger : IReportLogger
     {
         ArgumentNullException.ThrowIfNull(issue);
 
-        Log(Map(issue.Severity), issue.Message, phase, issue);
+        Log(Map(issue.Severity), FormatIssue(issue, DiagnosticCulture), phase, issue);
     }
 
     /// <summary>
@@ -149,7 +152,34 @@ public sealed class ReportLogger : IReportLogger
         };
     }
 
-    private static LogLevel Map(IssueSeverity severity) =>
+    // LogIssue is synchronous. Scope a display override to this exact issue and callback;
+    // custom loggers receive the original issue and can delegate to ReportLogger unchanged.
+    [ThreadStatic]
+    private static (Issue? Issue, CultureInfo? Culture) _displayOverride;
+
+    internal static void NotifyIssue(IReportLogger logger, Issue issue, ReportPhase phase, CultureInfo? culture)
+    {
+        var previous = _displayOverride;
+        try
+        {
+            _displayOverride = (issue, culture);
+            logger.LogIssue(issue, phase);
+        }
+        finally
+        {
+            _displayOverride = previous;
+        }
+    }
+
+    internal static string FormatIssue(Issue issue, CultureInfo? loggerCulture)
+    {
+        var culture = ReferenceEquals(_displayOverride.Issue, issue)
+            ? _displayOverride.Culture ?? loggerCulture
+            : loggerCulture;
+        return culture is null ? issue.Message : issue.GetMessage(culture);
+    }
+
+    internal static LogLevel Map(IssueSeverity severity) =>
         severity switch
         {
             IssueSeverity.Fatal => LogLevel.Error,
