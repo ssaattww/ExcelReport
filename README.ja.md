@@ -6,7 +6,7 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/ExcelReportLib)](https://www.nuget.org/packages/ExcelReportLib/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-カスタム XML DSL（`urn:excelreport:v2`）と実行時データから `.xlsx` ワークブックを生成する .NET 8 ライブラリです。
+カスタム XML DSL（`urn:excelreport:v2`）と実行時データから `.xlsx` ワークブックを生成する .NET 10 ライブラリです。
 
 ## 概要
 
@@ -73,7 +73,8 @@ flowchart LR
 
 ### 前提条件
 
-- .NET SDK 8.0 以上
+- ソースからビルドするには .NET 10 SDK を使用します。
+- NuGet パッケージの対象は `net10.0` です。.NET 8 アプリでは、先にアプリを .NET 10 に移行してからパッケージを更新してください。
 
 ### NuGet パッケージを追加
 

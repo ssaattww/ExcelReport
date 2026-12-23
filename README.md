@@ -6,7 +6,7 @@
 [![NuGet Downloads](https://img.shields.io/nuget/dt/ExcelReportLib)](https://www.nuget.org/packages/ExcelReportLib/)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-A .NET 8 library for generating `.xlsx` workbooks from a custom XML DSL (`urn:excelreport:v2`) and runtime data.
+A .NET 10 library for generating `.xlsx` workbooks from a custom XML DSL (`urn:excelreport:v2`) and runtime data.
 
 ## Overview
 
@@ -73,7 +73,8 @@ Core modules:
 
 ### Prerequisites
 
-- .NET SDK 8.0+
+- To build from source, install the .NET 10 SDK.
+- The NuGet package targets `net10.0`. Retarget .NET 8 applications to .NET 10 before upgrading the package.
 
 ### Add package
 

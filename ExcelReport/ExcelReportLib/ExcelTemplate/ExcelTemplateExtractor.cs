@@ -32,7 +32,8 @@ public sealed class ExcelTemplateExtractor
             throw new FileNotFoundException($"Excel template file not found: {xlsxPath}", xlsxPath);
         }
 
-        using var document = SpreadsheetDocument.Open(xlsxPath, false);
+        using var stream = File.OpenRead(xlsxPath);
+        using var document = SpreadsheetDocument.Open(stream, false);
         var workbookPart = document.WorkbookPart
             ?? throw new InvalidDataException("WorkbookPart was not found.");
         var workbook = workbookPart.Workbook
