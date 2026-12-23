@@ -38,6 +38,17 @@ This file tracks breaking changes (non-backward-compatible behavior changes in D
 - Migration: Mark the entire rectangle only when every cell belongs to the series. To include gaps deliberately, use an explicit reference such as `A1:B2`, or name the enclosing grid with `area="Block"` and use `#{Block:Block}`. Use separate ranges if the gaps must be excluded.
 - Compatibility: conditionally compatible
 
+### BC-20261223-02: Target .NET 10
+- Version before change: 2.2.2-pre
+- Planned effective version: after 2.2.2-pre
+- Confirmed effective version: pending
+- Confirmed version source: GitHub Releases (`tagName`)
+- Change date: 2026-12-23
+- Scope: NuGet package target framework and application runtime requirements.
+- Change detail: ExcelReportLib now ships a single `net10.0` assembly instead of `net8.0`.
+- Migration: Retarget the consuming application to .NET 10 and deploy a .NET 10 runtime before upgrading ExcelReportLib. Keep the previous package for applications that must stay on .NET 8.
+- Compatibility: breaking for .NET 8 consumers; the public API and DSL are unchanged.
+
 ### BC-20260405-01: Treat `cell@value` expression result beginning with `=` as formula
 - Version before change: 2.0.3
 - Planned effective version: after 2.0.3
