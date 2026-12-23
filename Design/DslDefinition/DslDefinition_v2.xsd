@@ -273,6 +273,8 @@
     <xs:attribute name="rows" type="NonNegativeInt0" use="optional" default="0"/>
     <xs:attribute name="cols" type="NonNegativeInt0" use="optional" default="0"/>
     <xs:attribute name="area" type="xs:string"/>
+    <xs:attribute name="formulaRef" type="xs:string"/>
+    <xs:attribute name="formulaRefScope" type="FormulaRefScopeType"/>
   </xs:complexType>
 
   <!-- 共通配置属性 -->
@@ -368,6 +370,8 @@
     <xs:attribute name="var"       type="xs:string"       use="optional" default="item"/>
     <xs:attribute name="direction" type="RepeatDirection" use="required"/>
     <xs:attribute name="area"      type="xs:string"/>
+    <xs:attribute name="formulaRef" type="xs:string"/>
+    <xs:attribute name="formulaRefScope" type="FormulaRefScopeType"/>
   </xs:complexType>
 
   <!-- sheetOptions -->

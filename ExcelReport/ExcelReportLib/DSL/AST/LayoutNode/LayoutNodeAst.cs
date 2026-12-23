@@ -73,6 +73,36 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
 
         }
 
+        internal static string? ReadFormulaRefScope(XElement owner, List<Issue> issues)
+        {
+            var rawScope = owner.Attribute("formulaRefScope")?.Value;
+            if (string.IsNullOrWhiteSpace(rawScope))
+            {
+                return null;
+            }
+
+            if (string.Equals(rawScope, "local", StringComparison.OrdinalIgnoreCase))
+            {
+                return "local";
+            }
+
+            if (string.Equals(rawScope, "global", StringComparison.OrdinalIgnoreCase))
+            {
+                return "global";
+            }
+
+            issues.Add(new Issue
+            {
+                Severity = IssueSeverity.Warning,
+                Kind = IssueKind.InvalidAttributeValue,
+                Message = $"<{owner.Name.LocalName}> 要素の formulaRefScope には 'local' または 'global' を指定してください。'{rawScope}' は無効のため 'global' として扱います。",
+                EnglishMessage = $"Invalid formulaRefScope on <{owner.Name.LocalName}>: '{rawScope}'. Expected 'local' or 'global'; using 'global'.",
+                Span = SourceSpan.CreateSpanAttributes(owner),
+            });
+
+            return "global";
+        }
+
         private static LayoutNodeAst ThrowUnknownLayoutNode(
             XElement elem,
             IList<Issue> issues)

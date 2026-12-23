@@ -82,6 +82,8 @@ public sealed class LayoutCell
     /// Gets the formula ref scope.
     /// </summary>
     public string? FormulaRefScope { get; }
+
+    internal List<(string Name, string? LocalScope)>? GroupFormulaRefs { get; set; }
     /// <summary>
     /// Gets the scope path.
     /// </summary>

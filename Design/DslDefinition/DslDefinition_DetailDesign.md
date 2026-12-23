@@ -203,6 +203,7 @@ XSD 上の型: `WorkbookType`。
 
 - grid 自身は `r` / `c` を持たず、親座標系から見たオフセットは親要素 (sheet/use/repeat) が決める。
 - grid 内部では (r,c) は grid ローカル座標。
+- `formulaRef` はこの grid が生成するセル全体に系列名を付ける。範囲として参照する条件は §9.3 を参照。
 - `grid@area` を指定すると、`repeat@area` / `use@area` と同じ Named Area Key として `at="..."` から参照可能。
 - 子要素:
   - 任意の `styleRef` / `style`。
@@ -250,6 +251,7 @@ XSD 上の型: `WorkbookType`。
   - `from` : C# 式。**IEnumerable** を返すこと（仕様制約、`<from>` 子要素でも指定可能）。
   - `var` : ループ変数名。省略時 `"item"`（`<var>` 子要素でも指定可能）。
   - `direction` : `"down"`（縦方向）または `"right"`（横方向）。
+  - `formulaRef` : この repeat の全反復が生成するセルを一つの系列にまとめる。
   - `area` : 配置範囲の Named Area Key（`use@area` と同義）。`sheetOptions` / `conditionalFormatting` の `@at` などで参照可能。
 - 子要素:
   - 任意で `<from>` / `<var>`（属性 `from` / `var` の代替指定）。
@@ -547,12 +549,12 @@ root.Lines.Select((value, index) => new { value, index });
 
 ## 9. Excel 関数と formulaRef（概要）
 
-- `formulaRef` でセル系列に論理名を付ける。
+- `cell`、`grid`、`repeat` の `formulaRef` でセル系列に論理名を付ける。子に付けた別の系列名も有効。
 - `formulaRefScope="local"` を付与した系列は同一階層（最寄りスコープ）優先で解決される。
 - `formulaRefScope="global"`（既定）は他階層からも参照可能。
 - Excel 数式中では `#{Name}` / `#{Name:NameEnd}` のように記述する。
 - 実際のアドレス解決はレイアウト結果に基づいて行う。
-- 系列は 1 次元連続の範囲のみ許可（縦一列または横一行）。2 次元展開は Fatal。
+- `#{Name}` と `#{NameEnd}` はそれぞれ行優先順の最初と最後のセル。範囲として参照するときは `#{Name:NameEnd}` を使う。
 
 ### 9.1 具体例（global の集約）
 
@@ -596,18 +598,25 @@ root.Lines.Select((value, index) => new { value, index });
 この場合、各反復のローカルスコープに `Task.Workload` が生成される。  
 そのため、sheet 直下など別スコープから `Task.Workload` を参照したときは、暗黙に 1 本へ集約しない（local 非リーク）。
 
-### 9.3 具体例（1 次元制約）
+### 9.3 複数の行と列にまたがる範囲
 
-次のように同名 `formulaRef` が 2 次元（複数列）へ展開される場合、系列参照は不正となる。
+`grid` に系列名を付けると、展開結果のセルを一つの範囲として使える。
 
 ```xml
-<grid>
-  <cell r="1" c="1" formulaRef="Task.Workload" value="10" />
-  <cell r="1" c="2" formulaRef="Task.Workload" value="20" />
+<grid formulaRef="Block">
+  <cell value="1"/>        <cell c="2" value="2"/>
+  <cell r="2" value="3"/>  <cell r="2" c="2" value="4"/>
 </grid>
+<cell r="3" value="=SUM(#{Block:BlockEnd})"/>
 ```
 
-系列解決は 1 次元連続範囲のみ許可するため、2 次元は Error/Fatal 扱いとする。
+この例では A3 の式は `SUM(A1:B2)` となる。同名の系列を複数のセルに付けた場合や、`repeat` を縦横にネストした場合も同じ。結合セルは占める行・列全体を数える。`formulaRefScope="local"` をグループに指定した場合は、そのグループの展開スコープで名前を解決する。
+
+A1、A2、B2 だけが系列で、B1 が空欄または別の値なら、A1:B2 はその系列ではない。数式の `#{Block:BlockEnd}` または条件付き書式の `at="Block"` がこの範囲を要求すると、`FormulaRefSeriesNotRectangular`（Fatal）となり、ブックは生成されない。先頭・末尾だけを指定する点参照にはこの制限はない。内側の対象外セルも含めたいときは `A1:B2` のような明示範囲、または `grid area="BlockArea"` と `#{BlockArea:BlockArea}` を使う。
+
+別の系列に `BlockEnd` という名前があっても、`#{Block:BlockEnd}` は系列 `Block` の全体を指す。単独の点参照は従来の名前解決順を使う。条件付き書式で親のローカル系列を使う場合は定義位置から最も近い系列が対象になり、同名の明示 area がある場合は area が優先される。
+
+チャートの各系列は従来どおり縦一列か横一行の連続範囲を指定する。二次元の表を一系列としては描画しない。
 
 ### 9.4 具体例（sheet repeat + シート間参照）
 
@@ -672,8 +681,8 @@ root.Lines.Select((value, index) => new { value, index });
 |---|---|---|---|
 | `area` | `use`, `repeat`, `grid` | 配置範囲の Named Area Key | 展開後セル群の外接矩形を `Area(key)` として定義し、`at="..."` などから参照 |
 | `at` | `freeze`, `groupRows`, `groupCols`, `autoFilter`, `conditionalFormatting` | 対象範囲指定 | 直接範囲 / Named Area Key / `formulaRef` 系列名の順で解決 |
-| `formulaRef` | `cell`, `conditionalFormatting` | セル系列の論理名、または式参照名 | 同名セルを系列として集約し `Name` / `NameEnd` を形成 |
-| `formulaRefScope` | `cell` | `formulaRef` の可視範囲 | `global`（既定）/ `local`。`local` は定義スコープ外へ暗黙公開しない |
+| `formulaRef` | `cell`, `grid`, `repeat`, `conditionalFormatting` | セル系列の論理名、または式参照名 | 同名セルを系列として集約し `Name` / `NameEnd` を形成 |
+| `formulaRefScope` | `cell`, `grid`, `repeat` | `formulaRef` の可視範囲 | `global`（既定）/ `local`。`local` は定義スコープ外へ暗黙公開しない |
 
 ### 11.3 データ展開・コンポーネント属性
 

@@ -256,7 +256,7 @@ public sealed class LayoutEngine : ILayoutEngine
         var startRow = baseRow + rowOffset;
         var startCol = baseCol + colOffset;
 
-        return node switch
+        var result = node switch
         {
             CellAst cell => ExpandCell(
                 cell,
@@ -307,6 +307,23 @@ public sealed class LayoutEngine : ILayoutEngine
                 issues),
             _ => ExpandResult.Empty,
         };
+
+        var (group, scope) = node switch
+        {
+            GridAst grid => (grid.FormulaRef, grid.FormulaRefScope),
+            RepeatAst repeat => (repeat.FormulaRef, repeat.FormulaRefScope),
+            _ => (null, null),
+        };
+
+        if (!string.IsNullOrWhiteSpace(group))
+        {
+            foreach (var cell in result.Cells)
+            {
+                (cell.GroupFormulaRefs ??= []).Add((group, scope == "local" ? scopePath : null));
+            }
+        }
+
+        return result;
     }
 
     private ExpandResult ExpandCell(
@@ -1703,7 +1720,7 @@ public sealed class LayoutEngine : ILayoutEngine
             cell.FormulaRef,
             cell.FormulaRefScope,
             cell.ScopePath,
-            updatedStylePlan);
+            updatedStylePlan) { GroupFormulaRefs = cell.GroupFormulaRefs };
     }
 
     private static LayoutCell AppendStyleToCell(LayoutCell cell, StylePlan overlayStylePlan)
@@ -1719,7 +1736,7 @@ public sealed class LayoutEngine : ILayoutEngine
             cell.FormulaRef,
             cell.FormulaRefScope,
             cell.ScopePath,
-            updatedStylePlan);
+            updatedStylePlan) { GroupFormulaRefs = cell.GroupFormulaRefs };
     }
 
     /// <summary>

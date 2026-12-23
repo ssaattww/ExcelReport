@@ -33,6 +33,13 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
         /// Gets the target area name.
         /// </summary>
         public string? AreaName { get; init; }
+
+        /// <summary>展開されたセルをまとめる数式参照の系列名。</summary>
+        public string? FormulaRef { get; }
+
+        /// <summary>系列の可視範囲。省略時は global。</summary>
+        public string? FormulaRefScope { get; }
+
         /// <summary>
         /// Gets conditional formatting rules defined under grid.
         /// </summary>
@@ -67,6 +74,8 @@ namespace ExcelReportLib.DSL.AST.LayoutNode
 
             Rows = ParseOptionalNonNegativeIntAttribute(elem, "rows", issues);
             Cols = ParseOptionalNonNegativeIntAttribute(elem, "cols", issues);
+            FormulaRef = elem.Attribute("formulaRef")?.Value.Trim();
+            FormulaRefScope = ReadFormulaRefScope(elem, issues);
             AreaName = string.IsNullOrWhiteSpace(areaAttr?.Value)
                 ? null
                 : areaAttr.Value.Trim();

@@ -256,7 +256,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                     return match.Value;
                 }
 
-                var startArea = FindNamedArea(startName, scopePath, context, issues);
+                var startArea = FindNamedArea(startName, scopePath, context.LocalAreasByScope, context.GlobalAreas, issues);
                 if (startArea is null)
                 {
                     return match.Value;
@@ -275,10 +275,22 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                     return match.Value;
                 }
 
-                var endArea = FindNamedArea(endName, scopePath, context, issues);
+                var endArea = FindNamedArea(endName, scopePath, context.LocalAreasByScope, context.GlobalAreas, issues);
                 if (endArea is null)
                 {
                     return match.Value;
+                }
+
+                if (endName == startName + "End" && startArea.FormulaSeriesArea is { } owner && endArea.FormulaSeriesArea is not null)
+                {
+                    // The name and its generated End may also be declared by other series.
+                    // Rectangles follow the named series; standalone points keep their original aliases.
+                    var series = owner.Name == startName ? owner : FindNamedArea(
+                        startName, scopePath, context.LocalFormulaSeriesAreasByScope, context.GlobalFormulaSeriesAreas, null);
+                    if (series is not null)
+                    {
+                        return ToRangeReference(series);
+                    }
                 }
 
                 var endReference = ToCellReference(endArea.BottomRow, endArea.RightColumn);
@@ -292,111 +304,89 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         IDictionary<string, NamedAreaState> globalFormulaSeriesAreas,
         IDictionary<string, Dictionary<string, NamedAreaState>> localFormulaSeriesAreasByScope)
     {
-        var globalSeriesByName = new Dictionary<string, List<LayoutCell>>(StringComparer.Ordinal);
-        var localSeriesByScopeAndName = new Dictionary<string, Dictionary<string, List<LayoutCell>>>(StringComparer.Ordinal);
-
+        var groups = new Dictionary<(string Name, string? Scope), HashSet<LayoutCell>>();
         foreach (var cell in layoutSheet.Cells)
         {
-            var formulaRefName = cell.FormulaRef?.Trim();
-            if (string.IsNullOrWhiteSpace(formulaRefName))
+            void Add(string name, string? scope)
             {
-                continue;
-            }
-
-            var formulaRefScope = ResolveFormulaRefScope(cell.FormulaRefScope);
-            if (string.Equals(formulaRefScope, "local", StringComparison.Ordinal))
-            {
-                if (!localSeriesByScopeAndName.TryGetValue(cell.ScopePath, out var byName))
+                if (!groups.TryGetValue((name, scope), out var members))
                 {
-                    byName = new Dictionary<string, List<LayoutCell>>(StringComparer.Ordinal);
-                    localSeriesByScopeAndName[cell.ScopePath] = byName;
+                    groups[(name, scope)] = members = [];
                 }
+                members.Add(cell);
+            }
 
-                if (!byName.TryGetValue(formulaRefName, out var localSeriesCells))
+            if (cell.FormulaRef?.Trim() is { Length: > 0 } name)
+            {
+                Add(name, ResolveFormulaRefScope(cell.FormulaRefScope) == "local" ? cell.ScopePath : null);
+            }
+
+            if (cell.GroupFormulaRefs is { } groupRefs)
+            {
+                foreach (var item in groupRefs)
                 {
-                    localSeriesCells = [];
-                    byName[formulaRefName] = localSeriesCells;
+                    Add(item.Name, item.LocalScope);
                 }
-
-                localSeriesCells.Add(cell);
-                continue;
             }
-
-            if (!globalSeriesByName.TryGetValue(formulaRefName, out var globalSeriesCells))
-            {
-                globalSeriesCells = [];
-                globalSeriesByName[formulaRefName] = globalSeriesCells;
-            }
-
-            globalSeriesCells.Add(cell);
         }
 
-        foreach (var (name, seriesCells) in globalSeriesByName)
+        foreach (var ((name, scope), members) in groups)
         {
-            var orderedCells = seriesCells
-                .OrderBy(cell => cell.Row)
-                .ThenBy(cell => cell.Col)
-                .ToArray();
-            var firstCell = orderedCells[0];
-            var lastCell = orderedCells[^1];
-
-            TryAddFormulaReferenceNamedArea(globalNamedAreas, name, firstCell);
-            TryAddFormulaReferenceNamedArea(globalNamedAreas, $"{name}End", lastCell);
-            globalFormulaSeriesAreas[name] = CreateSeriesNamedArea(name, firstCell, lastCell);
+            var aliases = scope is null ? globalNamedAreas : ForScope(localNamedAreasByScope, scope);
+            var series = scope is null ? globalFormulaSeriesAreas : ForScope(localFormulaSeriesAreasByScope, scope);
+            var extent = GetSeriesExtent(layoutSheet.Name, name, members);
+            // Keep the legacy row-major anchors even when the bottom-right coordinate belongs to a merged cell.
+            TryAddFormulaReferenceNamedArea(aliases, name, members.MinBy(c => (c.Row, c.Col))!, extent);
+            TryAddFormulaReferenceNamedArea(aliases, $"{name}End", members.MaxBy(c => (c.Row, c.Col))!, extent);
+            series[name] = extent;
         }
 
-        foreach (var (scopePath, scopedSeriesByName) in localSeriesByScopeAndName)
+        static Dictionary<string, NamedAreaState> ForScope(
+            IDictionary<string, Dictionary<string, NamedAreaState>> map, string scope)
         {
-            var scopedNamedAreas = new Dictionary<string, NamedAreaState>(StringComparer.Ordinal);
-            var scopedSeriesAreas = new Dictionary<string, NamedAreaState>(StringComparer.Ordinal);
-
-            foreach (var (name, seriesCells) in scopedSeriesByName)
+            if (!map.TryGetValue(scope, out var areas))
             {
-                var orderedCells = seriesCells
-                    .OrderBy(cell => cell.Row)
-                    .ThenBy(cell => cell.Col)
-                    .ToArray();
-                var firstCell = orderedCells[0];
-                var lastCell = orderedCells[^1];
-
-                TryAddFormulaReferenceNamedArea(scopedNamedAreas, name, firstCell);
-                TryAddFormulaReferenceNamedArea(scopedNamedAreas, $"{name}End", lastCell);
-                scopedSeriesAreas[name] = CreateSeriesNamedArea(name, firstCell, lastCell);
+                map[scope] = areas = new(StringComparer.Ordinal);
             }
-
-            localNamedAreasByScope[scopePath] = scopedNamedAreas;
-            localFormulaSeriesAreasByScope[scopePath] = scopedSeriesAreas;
+            return areas;
         }
+    }
+
+    private static NamedAreaState GetSeriesExtent(string sheet, string name, HashSet<LayoutCell> members)
+    {
+        var top = members.Min(c => c.Row);
+        var left = members.Min(c => c.Col);
+        var bottom = members.Max(c => c.Row + c.RowSpan - 1);
+        var right = members.Max(c => c.Col + c.ColSpan - 1);
+        // BuildSheet rejected overlapping cells before grouping, so every physical cell is counted once.
+        var covered = members.Sum(c => (long)c.RowSpan * c.ColSpan);
+        var required = (long)(bottom - top + 1) * (right - left + 1);
+        return new NamedAreaState(name, top, left, bottom, right)
+        {
+            EnglishGapDiagnostic = covered == required ? null :
+                $"Sheet '{sheet}' formulaRef '{name}' covers only {covered} of {required} cells in {ToCellReference(top, left)}:{ToCellReference(bottom, right)}; it cannot be referenced as a single rectangle.",
+            GapDiagnostic = covered == required ? null :
+                $"シート '{sheet}' の formulaRef '{name}' は {ToCellReference(top, left)}:{ToCellReference(bottom, right)} の " +
+                $"{required} セル中 {covered} セルだけを含むため、単一の矩形範囲として参照できません。",
+        };
     }
 
     private static NamedAreaState? FindNamedArea(
         string name,
         string scopePath,
-        FormulaPlaceholderContext context,
+        IReadOnlyDictionary<string, Dictionary<string, NamedAreaState>> localAreas,
+        IReadOnlyDictionary<string, NamedAreaState> globalAreas,
         IList<Issue>? issues)
     {
-        var currentScope = scopePath;
-        while (currentScope.Length > 0)
+        if (FindVisibleLocalArea(name, scopePath, localAreas) is { } visible)
         {
-            if (context.LocalAreasByScope.TryGetValue(currentScope, out var scopedAreas)
-                && scopedAreas.TryGetValue(name, out var scopedArea))
-            {
-                return scopedArea;
-            }
-
-            var separatorIndex = currentScope.LastIndexOf('/');
-            if (separatorIndex <= 0)
-            {
-                break;
-            }
-
-            currentScope = currentScope[..separatorIndex];
+            return visible;
         }
 
-        var hasGlobalArea = context.GlobalAreas.TryGetValue(name, out var globalArea);
+        var hasGlobalArea = globalAreas.TryGetValue(name, out var globalArea);
 
         // Allow sibling visibility by resolving a unique descendant local area under the current scope.
-        if (TryResolveUniqueDescendantLocalArea(name, scopePath, context.LocalAreasByScope, out var descendantArea, out var descendantMatchCount))
+        if (TryResolveUniqueDescendantLocalArea(name, scopePath, localAreas, out var descendantArea, out var descendantMatchCount))
         {
             if (hasGlobalArea)
             {
@@ -417,6 +407,30 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         }
 
         return hasGlobalArea ? globalArea : null;
+    }
+
+    private static NamedAreaState? FindVisibleLocalArea(
+        string name, string scopePath, IReadOnlyDictionary<string, Dictionary<string, NamedAreaState>> localAreas)
+    {
+        var currentScope = scopePath;
+        while (currentScope.Length > 0)
+        {
+            if (localAreas.TryGetValue(currentScope, out var scopedAreas)
+                && scopedAreas.TryGetValue(name, out var scopedArea))
+            {
+                return scopedArea;
+            }
+
+            var separatorIndex = currentScope.LastIndexOf('/');
+            if (separatorIndex <= 0)
+            {
+                break;
+            }
+
+            currentScope = currentScope[..separatorIndex];
+        }
+
+        return null;
     }
 
     private static bool TryResolveUniqueDescendantLocalArea(
@@ -466,31 +480,25 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
     private static void TryAddFormulaReferenceNamedArea(
         IDictionary<string, NamedAreaState> namedAreas,
         string name,
-        LayoutCell cell)
+        LayoutCell cell,
+        NamedAreaState series)
     {
         if (namedAreas.ContainsKey(name))
         {
             return;
         }
 
-        namedAreas[name] = CreateCellNamedArea(name, cell);
+        namedAreas[name] = new NamedAreaState(name, cell.Row, cell.Col,
+            cell.Row + cell.RowSpan - 1, cell.Col + cell.ColSpan - 1) { FormulaSeriesArea = series };
     }
 
-    private static NamedAreaState CreateCellNamedArea(string name, LayoutCell cell) =>
-        new(
-            name,
-            cell.Row,
-            cell.Col,
-            cell.Row + cell.RowSpan - 1,
-            cell.Col + cell.ColSpan - 1);
-
-    private static NamedAreaState CreateSeriesNamedArea(string name, LayoutCell firstCell, LayoutCell lastCell) =>
-        new(
-            name,
-            Math.Min(firstCell.Row, lastCell.Row),
-            Math.Min(firstCell.Col, lastCell.Col),
-            Math.Max(firstCell.Row + firstCell.RowSpan - 1, lastCell.Row + lastCell.RowSpan - 1),
-            Math.Max(firstCell.Col + firstCell.ColSpan - 1, lastCell.Col + lastCell.ColSpan - 1));
+    private static void EnsureRectangle(NamedAreaState area)
+    {
+        if (area.GapDiagnostic is { } message)
+        {
+            throw new NonRectangularFormulaRefException(message, area.EnglishGapDiagnostic);
+        }
+    }
 
     private static WorksheetOptionsState BuildOptions(
         SheetOptionsAst? options,
@@ -864,7 +872,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         IList<Issue>? issues,
         out ChartReferenceResolution resolution)
     {
-        if (!IsOneDimensionalRange(area.TopRow, area.LeftColumn, area.BottomRow, area.RightColumn))
+        if (area.GapDiagnostic is not null || !IsOneDimensionalRange(area.TopRow, area.LeftColumn, area.BottomRow, area.RightColumn))
         {
             issues?.Add(new Issue
             {
@@ -1166,6 +1174,11 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             return [ToRangeReference(namedArea)];
         }
 
+        if (FindVisibleLocalArea(target, definitionScopePath, formulaPlaceholderContext.LocalFormulaSeriesAreasByScope) is { } visible)
+        {
+            return [ToRangeReference(visible)];
+        }
+
         var localSeriesAreas = ResolveLocalFormulaRefSeriesAreas(target, formulaPlaceholderContext.LocalFormulaSeriesAreasByScope, definitionScopePath);
         if (localSeriesAreas.Count > 0)
         {
@@ -1395,8 +1408,11 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         return true;
     }
 
-    private static string ToRangeReference(NamedAreaState area) =>
-        $"{ToCellReference(area.TopRow, area.LeftColumn)}:{ToCellReference(area.BottomRow, area.RightColumn)}";
+    private static string ToRangeReference(NamedAreaState area)
+    {
+        EnsureRectangle(area);
+        return $"{ToCellReference(area.TopRow, area.LeftColumn)}:{ToCellReference(area.BottomRow, area.RightColumn)}";
+    }
 
     private static bool TryParseCellReference(string reference, out int row, out int column)
     {
