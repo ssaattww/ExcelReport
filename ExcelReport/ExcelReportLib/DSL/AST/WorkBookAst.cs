@@ -10,6 +10,12 @@ namespace ExcelReportLib.DSL.AST
     /// </summary>
     public sealed class WorkbookAst
     {
+        /// <summary>ブック反復の入力式。単一ブックでは null。</summary>
+        public string? FromExpression { get; }
+
+        /// <summary>各ブックの入力項目を参照する変数名。</summary>
+        public string VarName { get; }
+
         /// <summary>
         /// Gets or sets the styles.
         /// </summary>
@@ -45,14 +51,28 @@ namespace ExcelReportLib.DSL.AST
         public string FilePath { get; init; } = string.Empty; // この AST が生成されたファイルのパス
 
 
-        /// <summary>
-        /// Initializes a new instance of the workbook ast type.
-        /// </summary>
-        /// <param name="workbookElem">The source XML element.</param>
-        /// <param name="issues">The collection used to collect discovered issues.</param>
-        /// <param name="filePath">The file path.</param>
+        /// <summary>ブックの反復元・変数・シート定義をXMLから読み込みます。</summary>
+        /// <param name="workbookElem">入力のworkbook要素。</param>
+        /// <param name="issues">解析の診断。</param>
+        /// <param name="filePath">相対パスの起点となるファイル。</param>
         public WorkbookAst(XElement workbookElem, List<Issue> issues, string? filePath = null)
         {
+            var ns = workbookElem.Name.Namespace;
+            var from = workbookElem.Attribute("from");
+            var fromElement = workbookElem.Element(ns + "from");
+            var variable = workbookElem.Attribute("var");
+            var varElement = workbookElem.Element(ns + "var");
+            FromExpression = from is null && fromElement is null ? null
+                : SheetAst.ResolvePreferredText(workbookElem, from, fromElement, "from", issues);
+            var varName = SheetAst.ResolvePreferredText(workbookElem, variable, varElement, "var", issues);
+            VarName = string.IsNullOrWhiteSpace(varName) ? "item" : varName;
+            if ((FromExpression is not null || variable is not null || varElement is not null)
+                && string.IsNullOrWhiteSpace(FromExpression))
+            {
+                issues.Add(new Issue { Severity = IssueSeverity.Fatal, Kind = IssueKind.UndefinedRequiredAttribute,
+                    Message = "ブックの反復には from 式が必要です。", EnglishMessage = "Workbook repetition requires a from expression.", Span = SourceSpan.CreateSpanAttributes(workbookElem) });
+            }
+
             // ルート <workbook> 要素から各子要素を AST に変換する。
             // ルートのファイルパスが与えられた場合、それを基準に相対パスを解決する。失敗したら空文字列
             var dslDir = (filePath is null) ? "" : Path.GetDirectoryName(filePath) ?? "";

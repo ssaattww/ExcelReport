@@ -32,8 +32,11 @@ Primary orchestration is handled by `ReportGenerator`.
 - Formula reference aggregation for repeated component rows (`formulaRef`, `formulaRefScope`)
 - Worksheet options (freeze panes, grouping, auto filter, conditional formatting)
 - Chart rendering (`barStacked`, `line`) with `chartPalette`, `color`, `colorKey`, `colorBy`
+- [Editable rectangles](Design/Shape/Shape_DetailDesign.md) with cell anchors and optional literal text.
 - Async generation API (`AsyncReportGenerator`) with job status polling and rendering progress units
 - OpenXML rendering with diagnostics and generation audit metadata
+
+For one output file per model item, see [workbook-level repeat](Design/DslDefinition/WorkbookRepeat.md) (Japanese).
 
 ## Architecture
 
@@ -175,7 +178,7 @@ For `.xlsx`-first authoring, see:
 
 - [ExcelTemplate Format Guide (with Examples)](Design/ExcelTemplate/ExcelTemplate_FormatGuide.md)
 
-## Chart Example (formulaRef-based)
+## Chart and Rectangle Example (formulaRef-based)
 
 ```xml
 <workbook xmlns="urn:excelreport:v2">
@@ -203,6 +206,7 @@ For `.xlsx`-first authoring, see:
       <series name="Workload" value="Task.Workload" colorBy="Task.State" />
       <series name="Blocked" value="Task.Blocked" color="#1E88E5" />
     </chart>
+    <shape type="rect" name="Review" text="Needs review" r="2" c="4" width="3" height="2" />
   </sheet>
 </workbook>
 ```

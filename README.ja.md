@@ -32,8 +32,11 @@
 - 繰り返し行の `formulaRef` 集約解決（`formulaRef` / `formulaRefScope`）
 - シートオプション（ウィンドウ枠固定、グループ化、オートフィルター、条件付き書式）
 - チャート描画（`barStacked` / `line`、`chartPalette`、`color`、`colorKey`、`colorBy`）
+- [編集可能な矩形](Design/Shape/Shape_DetailDesign.md)（シート直下の `shape` に位置・サイズ・固定文字を指定）
 - 非同期生成 API（`AsyncReportGenerator`）によるジョブ起動/進捗ポーリング/キャンセル
 - 診断情報と監査メタデータを含む OpenXML 出力
+
+複数のファイルを1つのモデルから生成する例: [ブック単位の反復](Design/DslDefinition/WorkbookRepeat.md)。
 
 ## アーキテクチャ
 
@@ -169,7 +172,7 @@ else
 
 ログと XLSX の診断を英語で表示するには、`ReportGeneratorOptions.RenderOptions.DiagnosticCulture` に `CultureInfo.GetCultureInfo("en")` を指定します。上の例で返却診断も英語表示する場合は、元の文言を保持する `issue.Message` の代わりに `issue.GetMessage(culture)` を使います。
 
-## チャート例（formulaRef 参照）
+## チャートと矩形の例（formulaRef 参照）
 
 ```xml
 <workbook xmlns="urn:excelreport:v2">
@@ -197,6 +200,7 @@ else
       <series name="Workload" value="Task.Workload" colorBy="Task.State" />
       <series name="Blocked" value="Task.Blocked" color="#1E88E5" />
     </chart>
+    <shape type="rect" name="確認欄" text="要確認" r="2" c="4" width="3" height="2" />
   </sheet>
 </workbook>
 ```

@@ -149,6 +149,7 @@ public sealed class ReportGenerator
         }
     }
 
+    /// <summary>解析済みの単冊を配置・描画し、複数冊の宣言なら対応APIを案内します。</summary>
     private ReportGeneratorResult GenerateFromParsedResult(
         DslParseResult parseResult,
         object? data,
@@ -166,6 +167,11 @@ public sealed class ReportGenerator
             return CreateResult(renderResult: null, issues, logger, abortedByFatal: true);
         }
 
+        if (parseResult.Root.FromExpression is not null)
+        {
+            return CreateFatalResult(issues, logger, CreateFatalIssue("ブック反復には WorkbookBatchGenerator.Generate を使用してください。", englishMessage: "Use WorkbookBatchGenerator.Generate for a repeating workbook."), ReportPhase.Parsing, effectiveOptions.RenderOptions?.DiagnosticCulture);
+        }
+
         logger.Info("Resolving styles.", ReportPhase.StyleResolving);
         IStyleResolver styleResolver = new DefaultStyleResolver(parseResult.Root.Styles);
         logger.Debug(
@@ -176,10 +182,27 @@ public sealed class ReportGenerator
         var engine = _layoutEngine is DefaultLayoutEngine builtIn && effectiveOptions.RenderOptions?.DiagnosticCulture is { TwoLetterISOLanguageName: "en" } culture
             ? builtIn.ForCellDiagnostics(culture) : _layoutEngine;
         var layoutPlan = engine.Expand(parseResult.Root, data);
+        return RenderLayout(layoutPlan, effectiveOptions, logger, issues, cancellationToken, _worksheetStateBuilder, _renderer);
+    }
+
+    /// <summary>配置済みの1冊からシート状態を組み立て、出力と診断を返します。</summary>
+    /// <param name="layoutPlan">この冊のシート配置と診断。</param>
+    /// <param name="effectiveOptions">描画と表示言語の設定。</param>
+    /// <param name="logger">この冊に対応したロガー。</param>
+    /// <param name="issues">描画前からの診断に新しい結果を追加する一覧。</param>
+    /// <param name="cancellationToken">中断要求。</param>
+    /// <param name="builder">配置からシート状態を構築する処理。</param>
+    /// <param name="renderer">シートをXLSXへ書き出す処理。</param>
+    /// <param name="batch">複数冊の呼出で、この冊のエラー時に出力を止める場合は true。</param>
+    /// <returns>1冊の出力ストリームと診断。</returns>
+    internal static ReportGeneratorResult RenderLayout(
+        LayoutPlan layoutPlan, ReportGeneratorOptions effectiveOptions, IReportLogger logger,
+        List<Issue> issues, CancellationToken cancellationToken, IWorksheetStateBuilder builder, IRenderer renderer, bool batch = false)
+    {
         issues.AddRange(layoutPlan.Issues);
         LogIssues(logger, layoutPlan.Issues, ReportPhase.LayoutExpanding, effectiveOptions.RenderOptions?.DiagnosticCulture);
 
-        if (HasFatal(layoutPlan.Issues))
+        if (batch ? layoutPlan.Issues.Any(WorkbookBatchGenerator.IsError) : HasFatal(layoutPlan.Issues))
         {
             logger.Warning("Layout expansion aborted due to fatal issues.", ReportPhase.LayoutExpanding);
             return CreateResult(renderResult: null, issues, logger, abortedByFatal: true);
@@ -190,7 +213,7 @@ public sealed class ReportGenerator
         var worksheetStateIssues = new List<Issue>();
         try
         {
-            worksheets = _worksheetStateBuilder.Build(layoutPlan, worksheetStateIssues);
+            worksheets = builder.Build(layoutPlan, worksheetStateIssues);
         }
         catch (InvalidOperationException ex)
         {
@@ -205,8 +228,13 @@ public sealed class ReportGenerator
             LogIssues(logger, worksheetStateIssues, ReportPhase.LayoutExpanding, effectiveOptions.RenderOptions?.DiagnosticCulture);
         }
 
+        if (batch && worksheetStateIssues.Any(WorkbookBatchGenerator.IsError))
+        {
+            return CreateResult(renderResult: null, issues, logger, abortedByFatal: true);
+        }
+
         logger.Info("Rendering workbook.", ReportPhase.Rendering);
-        var renderResult = _renderer.Render(
+        var renderResult = renderer.Render(
             worksheets,
             effectiveOptions.RenderOptions,
             issues,

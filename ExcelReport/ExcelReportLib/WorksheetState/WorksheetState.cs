@@ -73,6 +73,9 @@ public sealed class WorksheetState
     /// </summary>
     public IReadOnlyList<ChartState> Charts { get; }
 
+    /// <summary>セルやグラフとともに描画する矩形の一覧。</summary>
+    internal IReadOnlyList<RectangleShape> Shapes { get; init; } = [];
+
     /// <summary>
     /// Gets the options.
     /// </summary>

@@ -21,14 +21,12 @@ public sealed class XlsxRenderer : IRenderer
 {
     private const string DefaultDateFormatCode = "yyyy-mm-dd";
 
-    /// <summary>
-    /// Renders worksheet state into an XLSX workbook stream.
-    /// </summary>
-    /// <param name="worksheets">The worksheets.</param>
-    /// <param name="options">Options that control the operation.</param>
-    /// <param name="issues">The collection used to collect discovered issues.</param>
-    /// <param name="cancellationToken">The cancellation token to observe.</param>
-    /// <returns>The resulting render result.</returns>
+    /// <summary>セル・グラフ・矩形から1冊のXLSXを描画します。</summary>
+    /// <param name="worksheets">対象のシート一覧。</param>
+    /// <param name="options">描画設定。</param>
+    /// <param name="issues">出力に含める診断。</param>
+    /// <param name="cancellationToken">中断要求。</param>
+    /// <returns>生成したストリームと診断。</returns>
     public RenderResult Render(
         IReadOnlyList<WorksheetStateModel> worksheets,
         RenderOptions? options = null,
@@ -99,11 +97,11 @@ public sealed class XlsxRenderer : IRenderer
                     styleCatalog,
                     cancellationToken,
                     () => CompleteUnit($"Rendering cells: {worksheet.Name}"));
-                AppendChartsToWorksheet(
+                AppendDrawingsToWorksheet(
                     worksheetPart,
                     worksheet,
                     cancellationToken,
-                    () => CompleteUnit($"Rendering chart: {worksheet.Name}"));
+                    kind => CompleteUnit($"Rendering {kind}: {worksheet.Name}"));
                 worksheetPart.Worksheet.Save();
 
                 sheets.Append(
@@ -221,13 +219,18 @@ public sealed class XlsxRenderer : IRenderer
         return worksheet;
     }
 
-    private static void AppendChartsToWorksheet(
+    /// <summary>グラフと矩形をシートの共通描画パートへ順番に追加します。</summary>
+    /// <param name="worksheetPart">描画先のシート。</param>
+    /// <param name="sheetState">シートに属するグラフと矩形。</param>
+    /// <param name="cancellationToken">描画を中断する通知。</param>
+    /// <param name="onUnitCompleted">描画単位が完了したときの通知。</param>
+    private static void AppendDrawingsToWorksheet(
         WorksheetPart worksheetPart,
         WorksheetStateModel sheetState,
         CancellationToken cancellationToken,
-        Action? onUnitCompleted = null)
+        Action<string>? onUnitCompleted = null)
     {
-        if (sheetState.Charts.Count == 0)
+        if (sheetState.Charts.Count == 0 && sheetState.Shapes.Count == 0)
         {
             return;
         }
@@ -248,13 +251,34 @@ public sealed class XlsxRenderer : IRenderer
             var chartPart = drawingsPart.AddNewPart<ChartPart>();
             chartPart.ChartSpace = BuildChartSpace(chart);
             chartPart.ChartSpace.Save();
-            onUnitCompleted?.Invoke();
+            onUnitCompleted?.Invoke("chart");
 
             var chartRelationId = drawingsPart.GetIdOfPart(chartPart);
             worksheetDrawing.Append(CreateChartAnchor(chart, chartRelationId, nextDrawingObjectId++));
         }
 
-        drawingsPart.WorksheetDrawing = worksheetDrawing;
+        foreach (var shape in sheetState.Shapes)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var id = nextDrawingObjectId++;
+            var rectangle = new Xdr.Shape(
+                new Xdr.NonVisualShapeProperties(
+                    new Xdr.NonVisualDrawingProperties { Id = id, Name = string.IsNullOrWhiteSpace(shape.Name) ? $"Rectangle {id}" : shape.Name },
+                    new Xdr.NonVisualShapeDrawingProperties()),
+                new Xdr.ShapeProperties(
+                    new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle },
+                    new A.SolidFill(new A.RgbColorModelHex { Val = "FFFFFF" }),
+                    new A.Outline(new A.SolidFill(new A.RgbColorModelHex { Val = "000000" }))),
+                new Xdr.TextBody(new A.BodyProperties(), new A.ListStyle(),
+                    new A.Paragraph(new A.Run(new A.RunProperties(new A.SolidFill(new A.RgbColorModelHex { Val = "000000" })), new A.Text(shape.Text)))));
+            worksheetDrawing.Append(CreateDrawingAnchor(shape.Row, shape.Column, shape.Width, shape.Height, rectangle));
+            onUnitCompleted?.Invoke("shape");
+        }
+
+        if (drawingsPart.WorksheetDrawing is null)
+        {
+            drawingsPart.WorksheetDrawing = worksheetDrawing;
+        }
         drawingsPart.WorksheetDrawing.Save();
 
         if (worksheetPart.Worksheet.GetFirstChild<Drawing>() is null)
@@ -500,24 +524,10 @@ public sealed class XlsxRenderer : IRenderer
         return existingIds.Max() + 1U;
     }
 
+    /// <summary>グラフを参照する描画をシートのセル範囲に配置します。</summary>
     private static Xdr.TwoCellAnchor CreateChartAnchor(ChartState chart, string chartRelationId, uint drawingObjectId)
     {
-        var fromRow = (uint)Math.Max(chart.TopRow - 1, 0);
-        var fromColumn = (uint)Math.Max(chart.LeftColumn - 1, 0);
-        var toRow = (uint)Math.Max(fromRow + chart.HeightRows, fromRow + 1);
-        var toColumn = (uint)Math.Max(fromColumn + chart.WidthColumns, fromColumn + 1);
-
-        return new Xdr.TwoCellAnchor(
-            new Xdr.FromMarker(
-                new Xdr.ColumnId(fromColumn.ToString(CultureInfo.InvariantCulture)),
-                new Xdr.ColumnOffset("0"),
-                new Xdr.RowId(fromRow.ToString(CultureInfo.InvariantCulture)),
-                new Xdr.RowOffset("0")),
-            new Xdr.ToMarker(
-                new Xdr.ColumnId(toColumn.ToString(CultureInfo.InvariantCulture)),
-                new Xdr.ColumnOffset("0"),
-                new Xdr.RowId(toRow.ToString(CultureInfo.InvariantCulture)),
-                new Xdr.RowOffset("0")),
+        return CreateDrawingAnchor(chart.TopRow, chart.LeftColumn, chart.WidthColumns, chart.HeightRows,
             new Xdr.GraphicFrame(
                 new Xdr.NonVisualGraphicFrameProperties(
                     new Xdr.NonVisualDrawingProperties
@@ -537,7 +547,35 @@ public sealed class XlsxRenderer : IRenderer
                         })
                     {
                         Uri = "http://schemas.openxmlformats.org/drawingml/2006/chart",
-                    })),
+                    })));
+    }
+
+    /// <summary>セル単位の位置・幅・高さをXLSXの開始点と終点へ変換します。</summary>
+    /// <param name="row">開始行（1始まり）。</param>
+    /// <param name="column">開始列（1始まり）。</param>
+    /// <param name="width">幅を表す列数。</param>
+    /// <param name="height">高さを表す行数。</param>
+    /// <param name="content">配置するグラフまたは矩形。</param>
+    /// <returns>シートに配置できる2点アンカー。</returns>
+    private static Xdr.TwoCellAnchor CreateDrawingAnchor(int row, int column, int width, int height, OpenXmlElement content)
+    {
+        var fromRow = (uint)Math.Max(row - 1, 0);
+        var fromColumn = (uint)Math.Max(column - 1, 0);
+        var toRow = (uint)Math.Max(fromRow + height, fromRow + 1);
+        var toColumn = (uint)Math.Max(fromColumn + width, fromColumn + 1);
+
+        return new Xdr.TwoCellAnchor(
+            new Xdr.FromMarker(
+                new Xdr.ColumnId(fromColumn.ToString(CultureInfo.InvariantCulture)),
+                new Xdr.ColumnOffset("0"),
+                new Xdr.RowId(fromRow.ToString(CultureInfo.InvariantCulture)),
+                new Xdr.RowOffset("0")),
+            new Xdr.ToMarker(
+                new Xdr.ColumnId(toColumn.ToString(CultureInfo.InvariantCulture)),
+                new Xdr.ColumnOffset("0"),
+                new Xdr.RowId(toRow.ToString(CultureInfo.InvariantCulture)),
+                new Xdr.RowOffset("0")),
+            content,
             new Xdr.ClientData());
     }
 
@@ -937,6 +975,7 @@ public sealed class XlsxRenderer : IRenderer
         sheets.Append(sheet);
     }
 
+    /// <summary>進捗の分母に使う描画処理数を、セル・グラフ・図形・診断から見積もります。</summary>
     private static int EstimateTotalUnits(IReadOnlyList<WorksheetStateModel> worksheets, int issueCount)
     {
         long units = 1; // hidden audit sheet
@@ -948,7 +987,7 @@ public sealed class XlsxRenderer : IRenderer
         foreach (var worksheet in worksheets)
         {
             units += Math.Max(1, worksheet.Cells.Count); // ensure progress per worksheet
-            units += worksheet.Charts.Count;
+            units += worksheet.Charts.Count + worksheet.Shapes.Count;
             units += 1; // worksheet-level finalize unit
         }
 
