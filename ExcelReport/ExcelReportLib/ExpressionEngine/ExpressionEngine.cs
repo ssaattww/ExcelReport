@@ -943,6 +943,7 @@ public sealed class ExpressionEngine : IExpressionEngine, IExpressionEvaluator
                 "System.Collections.Generic");
     }
 
+    /// <summary>入力モデルが使う型を参照できるよう、式のコンパイル設定を組み立てます。</summary>
     private static ScriptOptions CreateScriptOptions(ISet<Assembly> additionalReferences)
     {
         if (additionalReferences.Count == 0)
@@ -953,7 +954,7 @@ public sealed class ExpressionEngine : IExpressionEngine, IExpressionEvaluator
         var references = additionalReferences
             .Where(static assembly => !assembly.IsDynamic && !string.IsNullOrWhiteSpace(assembly.Location));
 
-        return DefaultScriptOptions.WithReferences(references);
+        return DefaultScriptOptions.AddReferences(references);
     }
     private static bool IsNullAccessRuntimeError(Exception ex)
     {

@@ -46,14 +46,20 @@ public sealed class LayoutEngine : ILayoutEngine
         _expressionEngine = expressionEngine ?? throw new ArgumentNullException(nameof(expressionEngine));
     }
 
-    /// <summary>
-    /// Expands workbook layout nodes into concrete sheet plans.
-    /// </summary>
-    /// <param name="workbook">The workbook.</param>
-    /// <param name="rootData">The root data.</param>
-    /// <returns>The resulting layout plan.</returns>
-    public LayoutPlan Expand(WorkbookAst workbook, object? rootData)
+    /// <summary>入力モデルを起点に単一ブックの配置を展開します。</summary>
+    /// <param name="workbook">解析済みのブック。</param>
+    /// <param name="rootData">入力モデル全体。</param>
+    /// <returns>シートの配置と診断。</returns>
+    public LayoutPlan Expand(WorkbookAst workbook, object? rootData) =>
+        ExpandBook(workbook, new ExpressionContext(rootData, rootData));
+
+    /// <summary>ブック項目のデータと変数を引き継ぎ、シートの配置を展開します。</summary>
+    /// <param name="workbook">解析済みのブック定義。</param>
+    /// <param name="input">共有ルート、現在の項目、反復変数。</param>
+    /// <returns>この冊に属するシートと診断。</returns>
+    internal LayoutPlan ExpandBook(WorkbookAst workbook, ExpressionContext input)
     {
+        var rootData = input.Root;
         ArgumentNullException.ThrowIfNull(workbook);
 
         var issues = new List<Issue>();
@@ -61,19 +67,19 @@ public sealed class LayoutEngine : ILayoutEngine
         var styleResolver = new StyleResolver(workbook.Styles);
         var componentIndex = BuildComponentIndex(workbook);
         var sheets = new List<LayoutSheet>(workbook.Sheets.Count);
-        var rootVars = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var rootVars = input.Vars;
         var expandedSheetNames = new HashSet<string>(StringComparer.Ordinal);
 
         foreach (var sheet in workbook.Sheets)
         {
             if (string.IsNullOrWhiteSpace(sheet.FromExprRaw))
             {
-                var resolvedName = ResolveSheetName(sheet, rootData, rootData, rootVars, issues);
+                var resolvedName = ResolveSheetName(sheet, rootData, input.Data, rootVars, issues);
                 ExpandSheet(
                     sheet,
                     resolvedName,
                     rootData,
-                    rootData,
+                    input.Data,
                     rootVars,
                     componentIndex,
                     styleResolver,
@@ -83,7 +89,7 @@ public sealed class LayoutEngine : ILayoutEngine
                 continue;
             }
 
-            var sequence = EvaluateSequence(sheet.FromExprRaw, rootData, rootData, rootVars, issues, owner: "sheet");
+            var sequence = EvaluateSequence(sheet.FromExprRaw, rootData, input.Data, rootVars, issues, owner: "sheet");
             if (sequence is null)
             {
                 continue;
@@ -112,6 +118,7 @@ public sealed class LayoutEngine : ILayoutEngine
         return new LayoutPlan(sheets, issues, chartPalette);
     }
 
+    /// <summary>現在の項目でシートを展開し、セルと図形を含む使用範囲を求めます。</summary>
     private void ExpandSheet(
         SheetAst sheet,
         string sheetName,
@@ -200,6 +207,12 @@ public sealed class LayoutEngine : ILayoutEngine
             maxUsedCol = Math.Max(maxUsedCol, charts.Max(chart => chart.LeftColumn + chart.WidthColumns - 1));
         }
 
+        foreach (var shape in sheet.Shapes)
+        {
+            maxUsedRow = Math.Max(maxUsedRow, shape.Row + shape.Height - 1);
+            maxUsedCol = Math.Max(maxUsedCol, shape.Column + shape.Width - 1);
+        }
+
         var resolvedSheetRows = ResolveContainerSize(sheet.Rows, maxUsedRow, minimumSize: 1);
         var resolvedSheetCols = ResolveContainerSize(sheet.Cols, maxUsedCol, minimumSize: 1);
 
@@ -214,7 +227,7 @@ public sealed class LayoutEngine : ILayoutEngine
                 namedAreas,
                 sheet.Options,
                 conditionalFormattings,
-                validCharts));
+                validCharts, sheet.Shapes));
     }
 
     private string ResolveSheetName(

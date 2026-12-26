@@ -68,16 +68,17 @@ namespace ExcelReportLib.DSL.AST
         /// </summary>
         public IReadOnlyList<ChartAst> Charts { get; init; } = Array.Empty<ChartAst>();
 
+        /// <summary>解析に成功した矩形を宣言順に保持します。</summary>
+        internal IReadOnlyList<RectangleShape> Shapes { get; }
+
         /// <summary>
         /// Gets or sets the span.
         /// </summary>
         public SourceSpan? Span { get; init; }
 
-        /// <summary>
-        /// Initializes a new instance of the sheet ast type.
-        /// </summary>
-        /// <param name="sheetElem">The source XML element.</param>
-        /// <param name="issues">The collection used to collect discovered issues.</param>
+        /// <summary>シートの配置を読み取り、有効な矩形を宣言順に保持します。</summary>
+        /// <param name="sheetElem">入力のsheet要素。</param>
+        /// <param name="issues">解析の診断。</param>
         public SheetAst(XElement sheetElem, List<Issue> issues)
         {
             // <sheet> 要素から SheetAst を構築する。
@@ -155,11 +156,20 @@ namespace ExcelReportLib.DSL.AST
             Options = options;
             ConditionalFormattings = conditionalFormattings;
             Charts = charts;
+            Shapes = sheetElem.Elements(sheetElem.Name.Namespace + "shape")
+                .Select(e => RectangleShape.Parse(e, Rows, Cols, issues)).OfType<RectangleShape>().ToArray();
             Span = SourceSpan.CreateSpanAttributes(sheetElem);
         }
 
 
-        private static string ResolvePreferredText(
+        /// <summary>属性と子要素の表記を統合し、併記時は属性を採用します。</summary>
+        /// <param name="owner">属性と子要素を宣言した要素。</param>
+        /// <param name="attribute">優先する属性。</param>
+        /// <param name="element">属性を省略したときに読む子要素。</param>
+        /// <param name="targetName">警告に表示する項目名。</param>
+        /// <param name="issues">併記の警告を記録する一覧。</param>
+        /// <returns>採用した文字列。値を省略した場合は空文字。</returns>
+        internal static string ResolvePreferredText(
             XElement owner,
             XAttribute? attribute,
             XElement? element,
@@ -172,8 +182,8 @@ namespace ExcelReportLib.DSL.AST
                 {
                     Severity = IssueSeverity.Warning,
                     Kind = IssueKind.InvalidAttributeValue,
-                    Message = $"<sheet> 要素の {targetName} は属性と子要素の両方に指定されています。属性値を優先します。",
-                    EnglishMessage = $"The <sheet> element specifies {targetName} as both an attribute and a child; the attribute takes precedence.",
+                    Message = $"<{owner.Name.LocalName}> 要素の {targetName} は属性と子要素の両方に指定されています。属性値を優先します。",
+                    EnglishMessage = $"The <{owner.Name.LocalName}> element specifies {targetName} as both an attribute and a child; the attribute takes precedence.",
                     Span = SourceSpan.CreateSpanAttributes(owner),
                 });
             }

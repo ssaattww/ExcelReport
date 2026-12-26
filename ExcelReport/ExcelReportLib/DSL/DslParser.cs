@@ -11,8 +11,10 @@ namespace ExcelReportLib.DSL
     /// </summary>
     public static class DslParser
     {
-        private const int MaxExcelRows = 1_048_576;
-        private const int MaxExcelColumns = 16_384;
+        /// <summary>Excelワークシートで指定できる最大行数。</summary>
+        internal const int MaxExcelRows = 1_048_576;
+        /// <summary>Excelワークシートで指定できる最大列数。</summary>
+        internal const int MaxExcelColumns = 16_384;
 
         /// <summary>
         /// Parses from file.
@@ -1177,6 +1179,8 @@ namespace ExcelReportLib.DSL
         ExpressionRuntimeError,
         /// <summary>数式または条件付き書式が対象外のセルを含む系列を矩形範囲として要求しました。</summary>
         FormulaRefSeriesNotRectangular,
+        /// <summary>複数ブック出力でシート内の数式参照名を解決できません。</summary>
+        UnresolvedFormulaReference,
     }
 
     /// <summary>
@@ -1184,6 +1188,9 @@ namespace ExcelReportLib.DSL
     /// </summary>
     public sealed class Issue
     {
+        /// <summary>解析器が問題の要素だけを取り除き、残りの定義で生成を続けられる診断です。</summary>
+        internal bool InvalidElementSkipped { get; init; }
+
         /// <summary>
         /// Gets or sets the severity.
         /// </summary>

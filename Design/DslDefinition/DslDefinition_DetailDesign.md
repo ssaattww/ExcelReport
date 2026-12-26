@@ -43,6 +43,8 @@
 - `component` : 再利用可能コンポーネント定義。0 個以上。
 - `sheet` : 出力するシート定義。1 個以上。
 
+- `from`：ブックごとの入力となるコレクションの式。`var`：各項目に付ける名前（既定 `item`）。属性または同名の子要素で指定する。複数のファイルを生成するAPIと冊内の参照範囲は[ブック単位の反復](WorkbookRepeat.md)を参照。
+
 XSD 上の型: `WorkbookType`。
 
 ### 3.2. styles
@@ -140,6 +142,7 @@ XSD 上の型: `WorkbookType`。
   - 任意で `<from>` / `<var>`（属性 `from` / `var` の代替指定）。
   - 任意個の `styleRef` / `style`（シート全体スタイル）。
   - 任意個の `cell` / `use` / `grid` / `repeat`。
+  - シート直下の描画要素：`chart` と `shape`（矩形）。
   - `sheetOptions`（任意）。
 - 特徴:
   - sheet 自身は「特殊な grid」であり、sheet 直下の要素が (r,c) を持つことでシート座標系に配置される。
@@ -705,6 +708,10 @@ A1、A2、B2 だけが系列で、B1 が空欄または別の値なら、A1:B2 �
 
 chart 専用属性（`type`, `category`, `series@value`, `series@colorBy` など）の詳細は  
 `Design/Chart/Chart_DetailDesign.md` を正として管理する。
+
+### 11.6 矩形（sheet 直下の shape）
+
+`<shape type="rect" ... />` はセル内容と独立した描画要素。セル座標・サイズ・文字・診断の契約は[矩形の詳細設計](../Shape/Shape_DetailDesign.md)を参照。
 
 ## 12. 外部スタイル定義と外部コンポーネント定義の例
 

@@ -10,6 +10,21 @@ namespace ExcelReportLib.WorksheetState;
 /// </summary>
 public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
 {
+    /// <summary>複数冊を生成するときの冊番号。単一ブックの従来経路では null。</summary>
+    private readonly int? _bookIndex;
+
+    /// <summary>従来の単一ブック用の状態ビルダーを作成します。</summary>
+    public WorksheetStateBuilder() { }
+
+    /// <summary>冊間参照を許さない状態ビルダーを作成します。</summary>
+    /// <param name="bookIndex">診断に表示する0始まりの冊番号。</param>
+    internal WorksheetStateBuilder(int bookIndex) => _bookIndex = bookIndex;
+
+    /// <summary>複数冊では名前が空の参照も検出し、該当冊の診断に残します。</summary>
+    private static readonly Regex BatchFormulaPlaceholderRegex = new(
+        @"#\{(?<start>[^}:]*)(:(?<end>[^}]*))?\}",
+        RegexOptions.Compiled);
+
     private static readonly Regex FormulaPlaceholderRegex = new(
         "#\\{(?<start>[^}:]+)(:(?<end>[^}]+))?\\}",
         RegexOptions.Compiled);
@@ -64,7 +79,8 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         return sheets;
     }
 
-    private static WorksheetState BuildSheet(
+    /// <summary>セルの参照をシート内で解決し、グラフと矩形を含む描画用の状態を組み立てます。</summary>
+    private WorksheetState BuildSheet(
         LayoutSheet layoutSheet,
         IReadOnlyDictionary<string, string> chartPalette,
         IDictionary<string, string> workbookKeyColorAssignments,
@@ -135,7 +151,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
 
         var namedAreas = BuildNamedAreas(layoutSheet);
         var formulaPlaceholderAreas = BuildFormulaPlaceholderAreas(layoutSheet, namedAreas);
-        var resolvedCells = ResolveFormulaPlaceholders(cells, layoutSheet.Cells, formulaPlaceholderAreas, issues);
+        var resolvedCells = ResolveFormulaPlaceholders(cells, layoutSheet, formulaPlaceholderAreas, issues);
         var charts = BuildCharts(
             layoutSheet,
             resolvedCells,
@@ -155,7 +171,7 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             mergedRanges,
             namedAreas,
             charts,
-            options);
+            options) { Shapes = layoutSheet.Shapes };
     }
 
     private static IReadOnlyDictionary<string, NamedAreaState> BuildNamedAreas(LayoutSheet layoutSheet)
@@ -198,13 +214,14 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
             localSeriesAreasByScope);
     }
 
-    private static IReadOnlyDictionary<(int Row, int Column), CellState> ResolveFormulaPlaceholders(
+    /// <summary>セル単位で参照を解決し、未解決なら冊番号と位置を記録します。</summary>
+    private IReadOnlyDictionary<(int Row, int Column), CellState> ResolveFormulaPlaceholders(
         IReadOnlyDictionary<(int Row, int Column), CellState> cells,
-        IReadOnlyList<LayoutCell> layoutCells,
+        LayoutSheet sheet,
         FormulaPlaceholderContext context,
         IList<Issue>? issues)
     {
-        var layoutCellByCoordinate = layoutCells.ToDictionary(cell => (cell.Row, cell.Col));
+        var layoutCellByCoordinate = sheet.Cells.ToDictionary(cell => (cell.Row, cell.Col));
         var resolvedCells = new Dictionary<(int Row, int Column), CellState>(cells.Count);
 
         foreach (var (coordinate, cell) in cells)
@@ -221,7 +238,14 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                 continue;
             }
 
-            var resolvedFormula = ReplaceFormulaPlaceholders(cell.Formula, layoutCell.ScopePath, context, issues);
+            void Unresolved(string name)
+            {
+                issues?.Add(new Issue { Severity = IssueSeverity.Fatal, Kind = IssueKind.UnresolvedFormulaReference,
+                    EnglishMessage = $"Book[{_bookIndex}] {sheet.Name}!{ToCellReference(cell.Row, cell.Column)}: formulaRef '{name}' is missing from this sheet.",
+                    Message = $"Book[{_bookIndex}] {sheet.Name}!{ToCellReference(cell.Row, cell.Column)}: formulaRef '{name}' がこのシートにありません。" });
+            }
+            var resolvedFormula = ReplaceFormulaPlaceholders(cell.Formula, layoutCell.ScopePath, context, issues,
+                _bookIndex.HasValue ? Unresolved : null);
             if (string.Equals(resolvedFormula, cell.Formula, StringComparison.Ordinal))
             {
                 resolvedCells[coordinate] = cell;
@@ -241,24 +265,27 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
         return resolvedCells;
     }
 
+    /// <summary>数式内の参照名を同じシートのセル番地または範囲に置き換えます。</summary>
     private static string ReplaceFormulaPlaceholders(
         string formula,
         string scopePath,
         FormulaPlaceholderContext context,
-        IList<Issue>? issues) =>
-        FormulaPlaceholderRegex.Replace(
+        IList<Issue>? issues, Action<string>? unresolved) =>
+        (unresolved is null ? FormulaPlaceholderRegex : BatchFormulaPlaceholderRegex).Replace(
             formula,
             match =>
             {
                 var startName = match.Groups["start"].Value.Trim();
                 if (startName.Length == 0)
                 {
+                    unresolved?.Invoke(startName);
                     return match.Value;
                 }
 
                 var startArea = FindNamedArea(startName, scopePath, context.LocalAreasByScope, context.GlobalAreas, issues);
                 if (startArea is null)
                 {
+                    unresolved?.Invoke(startName);
                     return match.Value;
                 }
 
@@ -272,12 +299,14 @@ public sealed class WorksheetStateBuilder : IWorksheetStateBuilder
                 var endName = endGroup.Value.Trim();
                 if (endName.Length == 0)
                 {
+                    unresolved?.Invoke(endName);
                     return match.Value;
                 }
 
                 var endArea = FindNamedArea(endName, scopePath, context.LocalAreasByScope, context.GlobalAreas, issues);
                 if (endArea is null)
                 {
+                    unresolved?.Invoke(endName);
                     return match.Value;
                 }
 

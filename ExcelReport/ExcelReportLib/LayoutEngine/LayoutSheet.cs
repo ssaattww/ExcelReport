@@ -73,9 +73,7 @@ public sealed class LayoutSheet
         Charts = (charts ?? Array.Empty<LayoutChart>()).ToArray();
     }
 
-    /// <summary>
-    /// Creates a layout sheet with explicit scoped conditional formatting definitions.
-    /// </summary>
+    /// <summary>条件付き書式の範囲を保持し、グラフと矩形を含むシート配置を作成します。</summary>
     /// <param name="name">The target name.</param>
     /// <param name="cells">The cells.</param>
     /// <param name="rows">The rows.</param>
@@ -83,7 +81,9 @@ public sealed class LayoutSheet
     /// <param name="namedAreas">The named areas.</param>
     /// <param name="options">Options that control the operation.</param>
     /// <param name="scopedConditionalFormattings">Scoped conditional formatting rules.</param>
-    /// <returns>The created sheet.</returns>
+    /// <param name="charts">このシートに配置するグラフ。</param>
+    /// <param name="shapes">このシートに配置する有効な矩形。</param>
+    /// <returns>セル・グラフ・矩形の配置を確定したシート。</returns>
     internal static LayoutSheet CreateWithScopedConditionalFormattings(
         string name,
         IEnumerable<LayoutCell> cells,
@@ -92,7 +92,8 @@ public sealed class LayoutSheet
         IEnumerable<LayoutNamedArea>? namedAreas,
         SheetOptionsAst? options,
         IEnumerable<LayoutConditionalFormatting>? scopedConditionalFormattings,
-        IEnumerable<LayoutChart>? charts = null) =>
+        IEnumerable<LayoutChart>? charts = null,
+        IReadOnlyList<RectangleShape>? shapes = null) =>
         new(
             name,
             cells,
@@ -101,7 +102,7 @@ public sealed class LayoutSheet
             namedAreas,
             options,
             scopedConditionalFormattings,
-            charts);
+            charts) { Shapes = shapes ?? [] };
 
     /// <summary>
     /// Gets the name.
@@ -142,6 +143,9 @@ public sealed class LayoutSheet
     /// Gets charts defined on the sheet.
     /// </summary>
     public IReadOnlyList<LayoutChart> Charts { get; }
+
+    /// <summary>このシートに配置する矩形を宣言順に保持します。</summary>
+    internal IReadOnlyList<RectangleShape> Shapes { get; private init; } = [];
 }
 
 /// <summary>

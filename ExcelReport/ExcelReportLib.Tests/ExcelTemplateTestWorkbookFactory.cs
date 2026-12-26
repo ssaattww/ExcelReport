@@ -275,13 +275,12 @@ internal static class ExcelTemplateTestWorkbookFactory
         return path;
     }
 
-    /// <summary>
-    /// Creates a workbook fixture that defines sheet repeat in __sheet_meta/__workbook_meta shape.
-    /// </summary>
-    /// <returns>The temporary workbook path.</returns>
-    public static string CreateWorkbookMetaSheetRepeatWorkbookFile()
+    /// <summary>メタデータを差し替えられるシート反復の検証用XLSXを作成します。</summary>
+    /// <param name="workbookMetaXml">差し替えるメタデータ。</param>
+    /// <returns>テストファイルのパス。</returns>
+    public static string CreateWorkbookMetaSheetRepeatWorkbookFile(string? workbookMetaXml = null)
     {
-        const string workbookMetaXml =
+        workbookMetaXml ??=
             """
             <workbook>
               <sheets>

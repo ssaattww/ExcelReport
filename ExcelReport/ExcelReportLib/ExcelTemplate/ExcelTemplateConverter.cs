@@ -60,6 +60,7 @@ public sealed class ExcelTemplateConverter
         }
     }
 
+    /// <summary>テンプレートから定義を抽出し、致命的な診断がなければDSLに変換します。</summary>
     private ExcelTemplateConversionResult ConvertCore(string xlsxPath, Func<Model.ExcelTemplateOutputContract, string> emitter, ExcelTemplateConvertOptions effectiveOptions)
     {
         var issues = new List<Issue>();
@@ -81,6 +82,9 @@ public sealed class ExcelTemplateConverter
             var workbook = extractor.Extract(xlsxPath);
             var contract = contractBuilder.Build(workbook);
             issues.AddRange(contract.Issues);
+
+            if (issues.Any(issue => issue.Severity == IssueSeverity.Fatal))
+                return new ExcelTemplateConversionResult(string.Empty, issues);
 
             var text = emitter(contract);
 

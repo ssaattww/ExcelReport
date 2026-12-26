@@ -221,6 +221,7 @@ public sealed class ExcelTemplateOutputContractBuilder
         return new ComponentVariableScopeResolution(componentVariableNames, issues);
     }
 
+    /// <summary>メタデータをシート定義に展開し、未対応のブック反復なら診断します。</summary>
     private WorkbookMetaResolution ResolveWorkbookMeta(ExcelTemplateWorkbook workbook)
     {
         var issues = new List<Issue>();
@@ -269,6 +270,20 @@ public sealed class ExcelTemplateOutputContractBuilder
                     Kind = IssueKind.InvalidAttributeValue,
                     Message = $"sheet '{SheetMetaSheetName}' fixed shape '{WorkbookMetaShapeName}' root must be <workbook>.",
                 });
+            return new WorkbookMetaResolution([], issues);
+        }
+
+        // 単一ブック変換でブック反復を黙って捨てると、別の内容を正常な帳票として渡してしまう。
+        if (root.Attribute("from") is not null || root.Attribute("var") is not null ||
+            root.Elements().Any(e => e.Name.LocalName is "from" or "var"))
+        {
+            issues.Add(new Issue
+            {
+                Severity = IssueSeverity.Fatal,
+                Kind = IssueKind.UnsupportedExcelTemplateFeature,
+                EnglishMessage = "Use an XML DSL template with WorkbookBatchGenerator for workbook repetition in __workbook_meta.",
+                Message = "__workbook_meta のブック反復は変換対象外です。XML DSL と WorkbookBatchGenerator を使用してください。",
+            });
             return new WorkbookMetaResolution([], issues);
         }
 
