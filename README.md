@@ -32,11 +32,11 @@ Primary orchestration is handled by `ReportGenerator`.
 - Formula reference aggregation for repeated component rows (`formulaRef`, `formulaRefScope`)
 - Worksheet options (freeze panes, grouping, auto filter, conditional formatting)
 - Chart rendering (`barStacked`, `line`) with `chartPalette`, `color`, `colorKey`, `colorBy`
-- [Editable rectangles](Design/Shape/Shape_DetailDesign.md) with cell anchors and optional literal text.
+- [Editable rectangles](https://github.com/ssaattww/ExcelReport/blob/master/Design/Shape/Shape_DetailDesign.md) with cell anchors and optional literal text.
 - Async generation API (`AsyncReportGenerator`) with job status polling and rendering progress units
 - OpenXML rendering with diagnostics and generation audit metadata
 
-For one output file per model item, see [workbook-level repeat](Design/DslDefinition/WorkbookRepeat.md) (Japanese).
+For one output file per model item, see [workbook-level repeat](https://github.com/ssaattww/ExcelReport/blob/master/Design/DslDefinition/WorkbookRepeat.md) (Japanese).
 
 ## Architecture
 
